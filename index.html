@@ -281,7 +281,7 @@ function drawDeathNotice(){
  g.restore();
 }
 function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);paint();drawDeathNotice();requestAnimationFrame(loop)}
-const controls=[['← Влево','ArrowLeft'],['→ Вправо','ArrowRight'],['↑ Прыжок','ArrowUp'],['↓ Присесть','ArrowDown'],['Z Выстрел','KeyZ'],['X Кулак','KeyX'],['C Хлыст','KeyC'],['V Факел','KeyV'],['B Нога','KeyB']];const acts={ArrowUp:'jump',Space:'jump',KeyZ:'shoot',KeyX:'punch',KeyC:'whip',KeyV:'torch',KeyB:'kick'};
+const controls=[['← Влево','ArrowLeft'],['→ Вправо','ArrowRight'],['↑ Прыжок','ArrowUp'],['↓ Присесть','ArrowDown'],['Z Выстрел','KeyZ'],['X Кулак','KeyX'],['C Хлыст','KeyC'],['B Нога','KeyB']];const acts={ArrowUp:'jump',Space:'jump',KeyZ:'shoot',KeyX:'punch',KeyC:'whip',KeyB:'kick'};
 function down(k){if(hero.dead)return;keys.add(k);if(acts[k])action(acts[k])}function up(k){keys.delete(k)}
 for(const [label,k] of controls){let b=document.createElement('button');b.textContent=label;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(k)};b.onpointerup=b.onpointercancel=()=>up(k);b.onclick=e=>{if(e.detail===0&&acts[k])action(acts[k])};$('controls').append(b)}
 function button(label,fn,kind){let b=document.createElement('button');b.textContent=label;b.onclick=fn;if(kind)b.dataset.enemy=kind;$('actors').append(b)}
