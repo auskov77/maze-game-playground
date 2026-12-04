@@ -276,9 +276,10 @@ function drawDeathNotice(){
  const duration=hero.inPit?0:animation?animation.frames.length/animation.fps:.8;
  if(hero.t<duration)return;
  g.save();
- // One third of the original width and height; no full-screen dimming.
- const w=560/3,h=210/3,x=(1000-w)/2,y=16;
- g.fillStyle='rgba(52,34,27,0.96)';g.fillRect(x,y,w,h);
+ // Center the compact notice and dim the game only after the death animation.
+ const w=560/3,h=210/3,x=(1000-w)/2,y=(420-h)/2;
+ g.fillStyle='rgba(15,10,8,0.55)';g.fillRect(0,0,1000,420);
+ g.fillStyle='rgba(30,20,16,0.98)';g.fillRect(x,y,w,h);
  g.strokeStyle='#b17a36';g.lineWidth=1;g.strokeRect(x,y,w,h);
  g.textAlign='center';g.fillStyle='#ffe5ad';
  g.font='bold 13px Georgia';g.fillText('ГЕРОЙ ПОГИБ',500,y+17,w-12);
