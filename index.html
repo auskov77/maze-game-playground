@@ -66,7 +66,15 @@ for(let i=0;i<2;i++){let a=i?pitRight+25:25,b=i?975:pitLeft-25,x=(a+b)/2+(b-a)/2
 for(let i=0;i<2;i++){let x=i?940:55,y=45+35*(1+Math.sin(t*.8+i));line(x,0,x,y,'#a9a69a66',.7);oval(x,y,5,7,'#30221c');oval(x,y+6,3,3,'#61422d');for(let j=0;j<4;j++)for(const dir of [-1,1]){let yy=y-4+j*3;line(x,yy,x+dir*9,yy-5+Math.sin(t*9+j)*2,'#79563a',1.2);line(x+dir*9,yy-5+Math.sin(t*9+j)*2,x+dir*14,yy+4,'#79563a',1.2)}}
 for(let i=0;i<5;i++){let x=35+i*65+Math.sin(t*.9+i)*18,y=348;oval(x,y-2,3,2,'#29231a');for(let j=0;j<3;j++)line(x-2+j*2,y-2,x-4+j*4,y+Math.sin(t*15+j),'#796344',.8)}
 }
-function dungeon(){g.drawImage(scenery,0,0);for(const x of [75,340,660,925]){let y=150;const glow=g.createRadialGradient(x,y,3,x,y,100);glow.addColorStop(0,'rgba(255,161,48,'+(.35+.05*Math.sin(clock*11+x))+')');glow.addColorStop(1,'rgba(255,140,25,0)');g.fillStyle=glow;g.fillRect(x-100,y-100,200,200);rect(x-3,y,6,24,'#4b3020');oval(x,y,8,4,'#25201b');oval(x,y-9,5+Math.sin(clock*14+x)*1.5,13,'#f99324');oval(x,y-7,3,8,'#ffe3a0')}wildlife(clock)}
+const environmentImages=['background','platform-left','platform-right'].map(name=>{const img=new Image();img.src='assets/environment/'+name+'.png';return img});
+function drawEnvironment(){
+ if(!environmentImages.every(img=>img.complete&&img.naturalWidth))return false;
+ g.drawImage(environmentImages[0],0,0,1000,420);
+ g.drawImage(environmentImages[1],0,floor,pitLeft,420-floor);
+ g.drawImage(environmentImages[2],pitRight,floor,1000-pitRight,420-floor);
+ return true;
+}
+function dungeon(){if(drawEnvironment()){wildlife(clock);return;}g.drawImage(scenery,0,0);for(const x of [75,340,660,925]){let y=150;const glow=g.createRadialGradient(x,y,3,x,y,100);glow.addColorStop(0,'rgba(255,161,48,'+(.35+.05*Math.sin(clock*11+x))+')');glow.addColorStop(1,'rgba(255,140,25,0)');g.fillStyle=glow;g.fillRect(x-100,y-100,200,200);rect(x-3,y,6,24,'#4b3020');oval(x,y,8,4,'#25201b');oval(x,y-9,5+Math.sin(clock*14+x)*1.5,13,'#f99324');oval(x,y-7,3,8,'#ffe3a0')}wildlife(clock)}
 
 function paint(){dungeon();for(const e of enemies)draw(e,false);if(enabled)draw(hero,true);for(const s of shots){line(s.x-s.v/45,s.y,s.x,s.y,s.arrow?'#d2b47d':'#ffe07b',s.arrow?3:2);if(s.arrow)line(s.x,s.y,s.x-Math.sign(s.v)*7,s.y-4,'#ddd',2)}for(const f of fx){g.strokeStyle='#ffd66a';g.lineWidth=3;for(let i=0;i<8;i++){let a=i*Math.PI/4,r=5+f.t*65;line(f.x+Math.cos(a)*r,f.y+Math.sin(a)*r,f.x+Math.cos(a)*(r+9),f.y+Math.sin(a)*(r+9),'#ffbf49',2)}}}
 function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);paint();requestAnimationFrame(loop)}
