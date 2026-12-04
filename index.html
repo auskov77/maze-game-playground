@@ -45,6 +45,9 @@ function resolveMelee(){
   }else if(hero.pose==='kick'){
    e.deathDirection=hero.dir;
    kill(e,'kickDeath');
+  }else if(hero.pose==='whip'){
+   e.deathDirection=hero.dir;
+   kill(e,'whipDeath');
   }else kill(e,'death');
   break;
  }
@@ -54,7 +57,23 @@ for(const e of enemies){e.t+=dt;if(e.dead)continue;if(e.pose==='victory'){if(e.t
 for(const s of shots){s.x+=s.v*dt;if(s.enemy){if(enabled&&!hero.dead&&Math.abs(s.x-hero.x)<18&&Math.abs(s.y-(hero.y-40))<25){kill(hero,s.arrow?'arrowDeath':'bulletDeath');s.hit=true}}else for(const e of enemies){if(!e.dead&&Math.abs(s.x-e.x)<(e.kind==='Крокодил'?45:20)&&Math.abs(s.y-(e.y-(e.kind==='Крокодил'?18:40)))<(e.kind==='Крокодил'?30:24)){kill(e,'death');s.hit=true;break}}}shots=shots.filter(s=>!s.hit&&s.x>0&&s.x<1000);fx.forEach(f=>f.t+=dt);fx=fx.filter(f=>f.t<.28)}
 function line(x,y,a,b,color,w=5){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()}
 function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
-function draw(e,isHero){if(isHero&&drawHeroSprite(e))return;if(isHero&&e.pose==='torch'&&drawHeroSprite({...e,pose:'idle'})){drawTorch(e);return;}g.save();g.translate(e.x,e.y);g.scale(e.dir,1);let t=e.t,p=e.pose,step=p==='walk'?Math.sin(clock*9)*13:0;let death=e.dead?Math.min(1,t/.8):0;if(e.dead&&p==='kickDeath'){
+function draw(e,isHero){if(isHero&&drawHeroSprite(e))return;if(isHero&&e.pose==='torch'&&drawHeroSprite({...e,pose:'idle'})){drawTorch(e);return;}g.save();g.translate(e.x,e.y);g.scale(e.dir,1);let t=e.t,p=e.pose,step=p==='walk'?Math.sin(clock*9)*13:0;let death=e.dead?Math.min(1,t/.8):0;if(e.dead&&p==='whipDeath'){
+ const u=Math.min(1,t);
+ const slide=1-Math.pow(1-u,3);
+ const margin=e.kind==='Крокодил'?75:85;
+ const shift=Math.max(Math.min(e.x,pitRight+margin),Math.min(Math.max(e.x,1000-margin),e.x+e.deathDirection*35*slide))-e.x;
+ const fall=u*u*(3-2*u);
+ const recoil=Math.sin(Math.PI*Math.min(1,u/.25))*(1-u);
+ g.translate(shift*e.dir,0);
+ if(e.kind==='Крокодил'){
+  g.translate(0,3*fall-5*recoil);
+  g.rotate(e.deathDirection*e.dir*.12*recoil);
+  g.scale(1,1-.18*fall);
+ }else{
+  g.translate(0,-12*fall);
+  g.rotate(e.deathDirection*e.dir*(Math.PI/2*fall+.22*recoil));
+ }
+}else if(e.dead&&p==='kickDeath'){
  const u=Math.min(1,t/1.2);
  const flight=Math.min(1,u/.85);
  const slide=1-Math.pow(1-flight,2);
@@ -77,7 +96,7 @@ function draw(e,isHero){if(isHero&&drawHeroSprite(e))return;if(isHero&&e.pose===
   g.rotate(e.deathDirection*e.dir*Math.PI/2*fall);
  }
 }else if(e.dead){g.translate(0,-8*(1-death));g.rotate(-death*Math.PI/2);g.globalAlpha=1-Math.max(0,t-1.3)*.7;g.globalAlpha=Math.max(0,g.globalAlpha)}
-if(e.kind==='Крокодил'){rect(-40,-22,67,18,'#637637');rect(20,-24,28,10,'#88964c');g.fillStyle='#344322';g.beginPath();g.moveTo(-40,-20);g.lineTo(-70,-13+(e.dead?0:Math.sin(clock*7)*6));g.lineTo(-35,-5);g.fill();for(let i=0;i<5;i++)rect(-34+i*12,-27,7,7,'#9e9b52');for(let i of [-25,14])line(i,-10,i+step/2,-1,'#75863d',7);let open=p==='attack'||p==='victory';g.save();g.translate(23,-15);g.rotate(open?.45:0);rect(0,0,26,6,'#b5a16b');g.restore();rect(35,-23,3,3,'#ffe361');g.restore();return}
+if(e.kind==='Крокодил'){rect(-40,-22,67,18,'#637637');rect(20,-24,28,10,'#88964c');g.fillStyle='#344322';g.beginPath();g.moveTo(-40,-20);g.lineTo(-70,-13+(e.dead?(p==='whipDeath'&&t<1?Math.sin(t*24)*6*(1-t):0):Math.sin(clock*7)*6));g.lineTo(-35,-5);g.fill();for(let i=0;i<5;i++)rect(-34+i*12,-27,7,7,'#9e9b52');for(let i of [-25,14])line(i,-10,i+step/2,-1,'#75863d',7);let open=p==='attack'||p==='victory';g.save();g.translate(23,-15);g.rotate(open?.45:0);rect(0,0,26,6,'#b5a16b');g.restore();rect(35,-23,3,3,'#ffe361');g.restore();return}
 let cloth=isHero?'#744324':({'Мумия':'#c4b38b','Скелет':'#e1d8b6','Страж':'#a56d32','Культист':'#68365e','Наёмник':'#526344','Лучник':'#a04930','Охранник':'#77734c'}[e.kind]||'#80552d');let skin=isHero?'#d8a06c':e.kind==='Скелет'?'#eee2c6':'#b99569';let leg=isHero?'#b79861':cloth;
 line(-5,-26,-7+step,-4,leg,9);line(5,-26,7-step,-4,leg,9);line(-7+step,-4,-1+step,-2,'#33251c',7);line(7-step,-4,13-step,-2,'#33251c',7);rect(-11,-53,22,29,cloth);rect(-11,-30,22,5,'#38291e');rect(-8,-69,16,16,skin);rect(3,-64,3,3,'#241b15');if(isHero||['Наёмник','Охранник'].includes(e.kind)){rect(-11,-73,21,8,'#674122');rect(-17,-66,34,4,'#422a1a')}else if(e.kind==='Культист'){rect(-12,-74,22,7,cloth);rect(-12,-67,5,16,cloth)}else if(e.kind==='Мумия'){for(let i=0;i<5;i++)rect(-10,-51+i*5,20,2,'#e2d4af')}else if(e.kind==='Страж'||e.kind==='Лучник'){rect(-10,-74,20,7,'#b58b43');rect(-3,-80,6,8,'#a63125')}
 let arm=step/2,ax=9+arm,ay=-29;if(p==='victory'||p==='attack'&&!['Лучник','Наёмник','Охранник'].includes(e.kind)){ax=19;ay=-76;line(-8,-48,-19,-73,cloth,7)}else line(-8,-48,-11-arm,-30,cloth,7);
