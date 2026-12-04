@@ -80,9 +80,24 @@ function drawRat(t,i,x){
  g.restore();
  return true;
 }
+const spiderFrames=Array.from({length:8},(_,i)=>{
+ const img=new Image();
+ img.src='assets/creatures/spider/'+String(i+1).padStart(2,'0')+'.png';
+ return img;
+});
+function drawSpider(t,i,x,y){
+ const img=spiderFrames[Math.floor(t*10+i*4)%8];
+ if(!img.complete||!img.naturalWidth)return false;
+ g.save();
+ g.translate(x,y);
+ g.imageSmoothingEnabled=true;
+ g.drawImage(img,-24,-10,48,32);
+ g.restore();
+ return true;
+}
 function wildlife(t){for(let i=0;i<4;i++){let x=500+440*Math.sin(t*.23+i*1.7),y=75+i*24+Math.sin(t*1.8+i)*17;if(drawBat(t,i,x,y))continue;g.save();g.translate(x,y);let w=8+Math.sin(t*12+i)*9;g.fillStyle='#171419';for(const dir of [-1,1]){g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(dir*10,-w,dir*24,-w*.7);g.lineTo(dir*17,5);g.quadraticCurveTo(dir*10,-2,dir*6,6);g.closePath();g.fill()}oval(0,0,4,7,'#392c28');g.restore()}
 for(let i=0;i<2;i++){let a=i?pitRight+36:36,b=i?964:pitLeft-36,x=(a+b)/2+(b-a)/2*Math.sin(t*.65+i*2);if(drawRat(t,i,x))continue;g.save();g.translate(x,344);g.scale(Math.cos(t*.65+i*2)>0?1:-1,1);g.strokeStyle='#987467';g.lineWidth=1.6;g.beginPath();g.moveTo(-10,0);g.quadraticCurveTo(-25,-7+Math.sin(t*9)*3,-31,1);g.stroke();oval(-3,-5,12,7,'#51433b');oval(8,-5,7,5,'#756054');oval(6,-10,3,3,'#997b6d');oval(12,-6,1,1,'#e9a75b');for(let j=0;j<4;j++)line(-8+j*5,-2,-8+j*5+Math.sin(t*16+j)*3,4,'#80695c',1.5);g.restore()}
-for(let i=0;i<2;i++){let x=i?940:55,y=45+35*(1+Math.sin(t*.8+i));line(x,0,x,y,'#a9a69a66',.7);oval(x,y,5,7,'#30221c');oval(x,y+6,3,3,'#61422d');for(let j=0;j<4;j++)for(const dir of [-1,1]){let yy=y-4+j*3;line(x,yy,x+dir*9,yy-5+Math.sin(t*9+j)*2,'#79563a',1.2);line(x+dir*9,yy-5+Math.sin(t*9+j)*2,x+dir*14,yy+4,'#79563a',1.2)}}
+for(let i=0;i<2;i++){let x=i?940:55,y=45+35*(1+Math.sin(t*.8+i));line(x,0,x,y,'#a9a69a66',.7);if(drawSpider(t,i,x,y))continue;oval(x,y,5,7,'#30221c');oval(x,y+6,3,3,'#61422d');for(let j=0;j<4;j++)for(const dir of [-1,1]){let yy=y-4+j*3;line(x,yy,x+dir*9,yy-5+Math.sin(t*9+j)*2,'#79563a',1.2);line(x+dir*9,yy-5+Math.sin(t*9+j)*2,x+dir*14,yy+4,'#79563a',1.2)}}
 for(let i=0;i<5;i++){let x=35+i*65+Math.sin(t*.9+i)*18,y=348;oval(x,y-2,3,2,'#29231a');for(let j=0;j<3;j++)line(x-2+j*2,y-2,x-4+j*4,y+Math.sin(t*15+j),'#796344',.8)}
 }
 const environmentImages=['background','platform-left','platform-right'].map(name=>{const img=new Image();img.src='assets/environment/'+name+'.png';return img});
