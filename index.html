@@ -281,11 +281,13 @@ function drawDeathNotice(){
  g.fillStyle='rgba(15,10,8,0.55)';g.fillRect(0,0,1000,420);
  g.fillStyle='rgba(30,20,16,0.98)';g.fillRect(x,y,w,h);
  g.strokeStyle='#b17a36';g.lineWidth=1;g.strokeRect(x,y,w,h);
- g.textAlign='center';g.fillStyle='#ffe5ad';
- g.font='bold 13px Georgia';g.fillText('ГЕРОЙ ПОГИБ',500,y+17,w-12);
- g.font='11px Georgia';g.fillText(hero.inPit?'Падение в пропасть':hero.pose==='contactDeath'?'Столкновение с противником':'Попадание снаряда',500,y+34,w-12);
- g.font='10px Georgia';g.fillText('Нажмите «Герой / возродить»',500,y+50,w-12);
- g.fillText('для продолжения',500,y+62,w-12);
+ g.textAlign='center';g.textBaseline='middle';
+ g.fillStyle='#fff0c5';g.font='bold 20px Arial, sans-serif';
+ g.fillText('ГЕРОЙ ПОГИБ',500,y+15,w-12);
+ g.fillStyle='#ffffff';g.font='14px Arial, sans-serif';
+ g.fillText(hero.inPit?'Падение в пропасть':hero.pose==='contactDeath'?'Столкновение':'Попадание снаряда',500,y+36,w-12);
+ g.font='bold 14px Arial, sans-serif';
+ g.fillText('Герой / возродить',500,y+56,w-12);
  g.restore();
 }
 function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);paint();drawDeathNotice();requestAnimationFrame(loop)}
