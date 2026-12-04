@@ -38,6 +38,7 @@ function resolveMelee(){
  for(const e of enemies){
   const dx=(e.x-hero.x)*hero.dir;
   if(e.dead||dx<=0||dx>attack.range||Math.abs(hero.y-e.y)>35)continue;
+  if(e.kind==='Крокодил'&&hero.pose!=='whip')break;
   if(hero.pose==='punch'){
    e.deathDirection=hero.dir;
    kill(e,'punchDeath');
