@@ -1,6 +1,6 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Побег из лабиринта — полигон</title><style>
 *{box-sizing:border-box}body{margin:0;background:#211710;color:#ffe5ad;font:16px Georgia,serif;text-align:center}main{max-width:1100px;margin:auto;padding:12px}h1{margin:8px}button{background:#74331e;color:#ffe5ad;border:2px solid #c7964d;border-radius:6px;padding:9px;cursor:pointer;font:inherit;touch-action:none}button.active{background:#b17a36;color:#211710}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px}canvas{width:100%;background:#172b2e;border:3px solid #b17a36;display:block}p{margin:8px}
-</style><main><h1>Побег из лабиринта — полигон анимаций</h1><nav id="controls"></nav><canvas id="field" width="1000" height="420"></canvas><p id="status" role="status"></p><nav id="actors"></nav><p>Удерживайте стрелки для движения. Враги патрулируют и периодически угрожают. Повторное нажатие на кнопку врага убирает его.</p></main><script>
+</style><main><h1>Побег из лабиринта — полигон анимаций</h1><nav id="controls"></nav><canvas id="field" width="1000" height="420"></canvas><p id="status" role="status"></p><nav id="actors"></nav><p>Удерживайте стрелки для движения. Враги патрулируют и периодически угрожают. Повторное нажатие на кнопку врага убирает его.</p></main><script src="js/audio.js"></script><script>
 const $=id=>document.getElementById(id),g=$('field').getContext('2d'),keys=new Set(),floor=350,pitLeft=440,pitRight=560;
 const solid=x=>x<=pitLeft||x>=pitRight;
 const torchFrames=[...Array.from({length:4},(_,i)=>({stage:'draw',p:i/3})),...Array.from({length:4},(_,i)=>({stage:'light',p:i/3})),...Array.from({length:4},(_,i)=>({stage:'raise',p:i/3})),...Array.from({length:28},(_,i)=>({stage:'hold',p:i/27})),...Array.from({length:4},(_,i)=>({stage:'out',p:i/3})),...Array.from({length:5},(_,i)=>({stage:'throw',p:i/4}))];
@@ -319,7 +319,9 @@ const controls=[['← Влево','ArrowLeft'],['→ Вправо','ArrowRight']
 function down(k){if(hero.dead)return;interruptIdleAction();keys.add(k);if(acts[k])action(acts[k])}function up(k){keys.delete(k)}
 for(const [label,k] of controls){let b=document.createElement('button');b.textContent=label;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(k)};b.onpointerup=b.onpointercancel=()=>up(k);b.onclick=e=>{if(e.detail===0&&acts[k])action(acts[k])};$('controls').append(b)}
 function button(label,fn,kind){let b=document.createElement('button');b.textContent=label;b.onclick=fn;if(kind)b.dataset.enemy=kind;$('actors').append(b)}
-button('Герой / возродить',()=>{hero={x:100,y:floor,vy:0,dir:1,pose:'idle',t:0,dead:false};enabled=true;$('status').textContent='Герой готов'});for(const k of types)button(k,()=>spawn(k),k);button('Сброс',reset);
+button('Герой / возродить',()=>{hero={x:100,y:floor,vy:0,dir:1,pose:'idle',t:0,dead:false};enabled=true;$('status').textContent='Герой готов'});for(const k of types)button(k,()=>spawn(k),k);button('Сброс',()=>{window.GameAudio?.stopAll();reset();});
+button('Проверить звук',async()=>{const ok=await window.GameAudio?.testTone();$('status').textContent=ok?'Проверка звука: сигнал воспроизведён':'Звук недоступен — проверьте настройки браузера';});
+for(const event of ['pointerdown','keydown'])addEventListener(event,()=>{window.GameAudio?.unlock();},{passive:true});
 addEventListener('keydown',e=>{const code=e.code;if(controls.some(c=>c[1]===code)||code==='Space'){e.preventDefault();if(!e.repeat)down(code)}});
 addEventListener('keyup',e=>{up(e.code)});addEventListener('blur',()=>keys.clear());reset();requestAnimationFrame(loop);
 </script></html>
