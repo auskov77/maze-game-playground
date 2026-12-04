@@ -69,20 +69,6 @@
       "fps": 7,
       "loop": false
     },
-    "compass": {
-      "frames": [
-        "compass/01.png",
-        "compass/02.png",
-        "compass/03.png",
-        "compass/04.png",
-        "compass/05.png",
-        "compass/06.png",
-        "compass/07.png",
-        "compass/08.png"
-      ],
-      "fps": 7,
-      "loop": false
-    },
     "shoot": {
       "frames": [
         "shoot/01.png",
