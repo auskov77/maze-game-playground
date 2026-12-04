@@ -27,7 +27,16 @@ function drawHeroSprite(e){
  const a=spriteManifest.animations[name];if(!a)return false;
  const i=e.pose==='standUp'?Math.min(9,5+Math.floor(e.t*10)):e.pose==='crouch'?Math.min(4,Math.floor(e.t*10)):e.pose==='idle'?0:a.loop?Math.floor(e.t*a.fps)%a.frames.length:Math.min(a.frames.length-1,Math.floor(e.t*a.fps));
  let img=sprites[name][i];let fallback=false;if(!img.complete||!img.naturalWidth){if(!['crouch','standUp'].includes(e.pose))return false;img=sprites.shoot[0];if(!img.complete||!img.naturalWidth)return false;fallback=true;}
- g.save();g.translate(e.x,e.y);g.scale(e.dir,1);g.imageSmoothingEnabled=false;
+ // Visual ground contact only: the platform artwork has transparent top padding.
+ const grounded=!e.inPit&&e.y===floor&&solid(e.x);
+ const footOffset=grounded?(e.x<=pitLeft?3:2):0;
+ if(grounded){
+  g.save();
+  g.fillStyle='rgba(18,12,8,0.48)';
+  g.beginPath();g.ellipse(e.x,e.y+footOffset,15,2.5,0,0,Math.PI*2);g.fill();
+  g.restore();
+ }
+ g.save();g.translate(e.x,e.y+footOffset);g.scale(e.dir,1);g.imageSmoothingEnabled=false;
  g.filter='brightness(127%) contrast(127%) drop-shadow(0px 0px 2px #ffe4b1) drop-shadow(2px 3px 2px rgba(21,16,11,0.65))';
  if(fallback)g.scale(1,.55);g.drawImage(img,-80*.8,-128*.8,256*.8,144*.8);g.restore();return true;
 }
