@@ -16,7 +16,7 @@ function drawHeroSprite(e){
  const i=e.pose==='idle'?0:a.loop?Math.floor(e.t*a.fps)%a.frames.length:Math.min(a.frames.length-1,Math.floor(e.t*a.fps));
  const img=sprites[name][i];if(!img.complete||!img.naturalWidth)return false;
  g.save();g.translate(e.x,e.y);g.scale(e.dir,1);g.imageSmoothingEnabled=false;
- g.filter='brightness(134%) contrast(115%) drop-shadow(0px 0px 2px #ffe4b1) drop-shadow(2px 3px 2px rgba(21,16,11,0.65))';
+ g.filter='brightness(127%) contrast(127%) drop-shadow(0px 0px 2px #ffe4b1) drop-shadow(2px 3px 2px rgba(21,16,11,0.65))';
  g.drawImage(img,-80*.8,-128*.8,256*.8,144*.8);g.restore();return true;
 }
 function drawTorch(e){const f=torchFrames[Math.min(torchFrames.length-1,Math.floor(e.t*torchFPS))];if(!f)return;g.save();g.translate(e.x,e.y);g.scale(e.dir,1);let x=18,y=-48,angle=0,flame=0;if(f.stage==='draw'){x=-12+30*f.p;y=-32-16*f.p;angle=-1+f.p}if(f.stage==='light')flame=f.p;if(f.stage==='raise'){x=18-2*f.p;y=-48-40*f.p;flame=1}if(f.stage==='hold'||f.stage==='out'){x=16;y=-88;flame=f.stage==='hold'?1:1-f.p}if(f.stage==='throw'){x=16+85*f.p;y=-88+95*f.p*f.p;angle=f.p*5}if(f.stage!=='throw'||f.p<.25)line(7,-55,x,y,'#86512c',8);g.translate(x,y);g.rotate(angle);line(0,8,0,-20,'#8c542b',5);line(0,-15,0,-23,'#4a3022',9);if(flame>0){const glow=g.createRadialGradient(0,-27,2,0,-27,70*flame+3);glow.addColorStop(0,'rgba(255,174,50,.35)');glow.addColorStop(1,'rgba(255,174,50,0)');g.fillStyle=glow;g.fillRect(-80,-107,160,160);g.fillStyle='#ff8c20';g.beginPath();g.ellipse(0,-25-7*flame,5*flame+1,(12+Math.sin(e.t*28)*3)*flame,0,0,Math.PI*2);g.fill();g.fillStyle='#fff0a0';g.beginPath();g.ellipse(0,-26,3*flame,7*flame,0,0,Math.PI*2);g.fill()}g.restore()}
