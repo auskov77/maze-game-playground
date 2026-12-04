@@ -83,5 +83,7 @@ function down(k){keys.add(k);if(acts[k])action(acts[k])}function up(k){keys.dele
 for(const [label,k] of controls){let b=document.createElement('button');b.textContent=label;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(k)};b.onpointerup=b.onpointercancel=()=>up(k);b.onclick=e=>{if(e.detail===0&&acts[k])action(acts[k])};$('controls').append(b)}
 function button(label,fn,kind){let b=document.createElement('button');b.textContent=label;b.onclick=fn;if(kind)b.dataset.enemy=kind;$('actors').append(b)}
 button('Герой / возродить',()=>{hero={x:100,y:floor,vy:0,dir:1,pose:'idle',t:0,dead:false};enabled=true;$('status').textContent='Герой готов'});for(const k of types)button(k,()=>spawn(k),k);button('Сброс',reset);
-addEventListener('keydown',e=>{if(controls.some(c=>c[1]===e.code)||e.code==='Space'){e.preventDefault();if(!e.repeat)down(e.code)}});addEventListener('keyup',e=>up(e.code));addEventListener('blur',()=>keys.clear());reset();requestAnimationFrame(loop);
+const normalizeKey=code=>code==='ShiftLeft'||code==='ShiftRight'?'Shift':code;
+addEventListener('keydown',e=>{const code=normalizeKey(e.code);if(controls.some(c=>c[1]===code)||code==='Space'){e.preventDefault();if(!e.repeat)down(code)}});
+addEventListener('keyup',e=>{const code=normalizeKey(e.code);if(code==='Shift'&&e.shiftKey)return;up(code)});addEventListener('blur',()=>keys.clear());reset();requestAnimationFrame(loop);
 </script></html>
