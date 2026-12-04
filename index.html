@@ -271,13 +271,20 @@ function dungeon(){if(drawEnvironment()){drawWallFlames(clock);wildlife(clock);r
 function paint(){dungeon();for(const e of enemies)draw(e,false);if(enabled)draw(hero,true);for(const s of shots){line(s.x-s.v/45,s.y,s.x,s.y,s.arrow?'#d2b47d':'#ffe07b',s.arrow?3:2);if(s.arrow)line(s.x,s.y,s.x-Math.sign(s.v)*7,s.y-4,'#ddd',2)}for(const f of fx){g.strokeStyle='#ffd66a';g.lineWidth=3;for(let i=0;i<8;i++){let a=i*Math.PI/4,r=5+f.t*65;line(f.x+Math.cos(a)*r,f.y+Math.sin(a)*r,f.x+Math.cos(a)*(r+9),f.y+Math.sin(a)*(r+9),'#ffbf49',2)}}}
 function drawDeathNotice(){
  if(!hero.dead)return;
+ const name=hero.pose==='arrowDeath'?'bulletDeath':hero.pose;
+ const animation=spriteManifest.animations[name];
+ const duration=hero.inPit?0:animation?animation.frames.length/animation.fps:.8;
+ if(hero.t<duration)return;
  g.save();
- g.fillStyle='rgba(15,10,8,0.72)';g.fillRect(0,0,1000,420);
- g.fillStyle='#34221b';g.fillRect(220,105,560,210);
- g.strokeStyle='#b17a36';g.lineWidth=2;g.strokeRect(220,105,560,210);
- g.textAlign='center';g.fillStyle='#ffe5ad';g.font='bold 32px Georgia';g.fillText('ГЕРОЙ ПОГИБ',500,158);
- g.font='22px Georgia';g.fillText(hero.inPit?'Падение в пропасть':hero.pose==='contactDeath'?'Столкновение с противником':'Попадание снаряда',500,211);
- g.font='18px Georgia';g.fillText('Нажмите «Герой / возродить» для продолжения',500,267);
+ // One third of the original width and height; no full-screen dimming.
+ const w=560/3,h=210/3,x=(1000-w)/2,y=16;
+ g.fillStyle='rgba(52,34,27,0.96)';g.fillRect(x,y,w,h);
+ g.strokeStyle='#b17a36';g.lineWidth=1;g.strokeRect(x,y,w,h);
+ g.textAlign='center';g.fillStyle='#ffe5ad';
+ g.font='bold 13px Georgia';g.fillText('ГЕРОЙ ПОГИБ',500,y+17,w-12);
+ g.font='11px Georgia';g.fillText(hero.inPit?'Падение в пропасть':hero.pose==='contactDeath'?'Столкновение с противником':'Попадание снаряда',500,y+34,w-12);
+ g.font='10px Georgia';g.fillText('Нажмите «Герой / возродить»',500,y+50,w-12);
+ g.fillText('для продолжения',500,y+62,w-12);
  g.restore();
 }
 function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);paint();drawDeathNotice();requestAnimationFrame(loop)}
