@@ -42,6 +42,9 @@ function resolveMelee(){
   if(hero.pose==='punch'){
    e.deathDirection=hero.dir;
    kill(e,'punchDeath');
+  }else if(hero.pose==='kick'){
+   e.deathDirection=hero.dir;
+   kill(e,'kickDeath');
   }else kill(e,'death');
   break;
  }
@@ -51,7 +54,16 @@ for(const e of enemies){e.t+=dt;if(e.dead)continue;if(e.pose==='victory'){if(e.t
 for(const s of shots){s.x+=s.v*dt;if(s.enemy){if(enabled&&!hero.dead&&Math.abs(s.x-hero.x)<18&&Math.abs(s.y-(hero.y-40))<25){kill(hero,s.arrow?'arrowDeath':'bulletDeath');s.hit=true}}else for(const e of enemies){if(!e.dead&&Math.abs(s.x-e.x)<(e.kind==='Крокодил'?45:20)&&Math.abs(s.y-(e.y-(e.kind==='Крокодил'?18:40)))<(e.kind==='Крокодил'?30:24)){kill(e,'death');s.hit=true;break}}}shots=shots.filter(s=>!s.hit&&s.x>0&&s.x<1000);fx.forEach(f=>f.t+=dt);fx=fx.filter(f=>f.t<.28)}
 function line(x,y,a,b,color,w=5){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()}
 function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
-function draw(e,isHero){if(isHero&&drawHeroSprite(e))return;if(isHero&&e.pose==='torch'&&drawHeroSprite({...e,pose:'idle'})){drawTorch(e);return;}g.save();g.translate(e.x,e.y);g.scale(e.dir,1);let t=e.t,p=e.pose,step=p==='walk'?Math.sin(clock*9)*13:0;let death=e.dead?Math.min(1,t/.8):0;if(e.dead&&p==='punchDeath'){
+function draw(e,isHero){if(isHero&&drawHeroSprite(e))return;if(isHero&&e.pose==='torch'&&drawHeroSprite({...e,pose:'idle'})){drawTorch(e);return;}g.save();g.translate(e.x,e.y);g.scale(e.dir,1);let t=e.t,p=e.pose,step=p==='walk'?Math.sin(clock*9)*13:0;let death=e.dead?Math.min(1,t/.8):0;if(e.dead&&p==='kickDeath'){
+ const u=Math.min(1,t/1.2);
+ const flight=Math.min(1,u/.85);
+ const slide=1-Math.pow(1-flight,2);
+ const shift=(Math.max(Math.min(e.x,645),Math.min(Math.max(e.x,915),e.x+e.deathDirection*65*slide))-e.x);
+ const fall=flight*flight*(3-2*flight);
+ const lift=25*4*flight*(1-flight);
+ g.translate(shift*e.dir,-lift-12*fall);
+ g.rotate(e.deathDirection*e.dir*Math.PI/2*fall);
+}else if(e.dead&&p==='punchDeath'){
  const u=Math.min(1,t/.8);
  const slide=1-Math.pow(1-u,3);
  const shift=Math.max(560+ (e.kind==='Крокодил'?70:12),Math.min(1000-(e.kind==='Крокодил'?75:85),e.x+e.deathDirection*20*slide))-e.x;
