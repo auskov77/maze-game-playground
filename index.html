@@ -162,7 +162,7 @@ function drawWallFlames(t){
  const torches=[[145,191],[873,148]];
  for(let i=0;i<torches.length;i++){
   const [x,y]=torches[i];
-  const phase=t*12+i*3;
+  const phase=t*(i===0?9:11.3)+i*3.7+.18*Math.sin(t*(i===0?2.1:3.4));
   const flicker=.5+.3*Math.sin(t*9+i*2)+.2*Math.sin(t*17+i);
   const radius=65+12*flicker;
   g.save();
@@ -172,9 +172,16 @@ function drawWallFlames(t){
   glow.addColorStop(1,'rgba(255,120,20,0)');
   g.fillStyle=glow;
   g.fillRect(x-radius,y-17-radius,radius*2,radius*2);
-  const img=flameFrames[Math.floor(phase)%8];
+  const index=Math.floor(phase);
+  const img=flameFrames[index%8],next=flameFrames[(index+1)%8];
+  const f=phase-index;
+  const mix=f*f*(3-2*f);
   if(img.complete&&img.naturalWidth){
-   g.drawImage(img,x-15,y-59,30,59);
+   if(next.complete&&next.naturalWidth){
+    g.globalAlpha=1-mix;g.drawImage(img,x-15,y-59,30,59);
+    g.globalAlpha=mix;g.drawImage(next,x-15,y-59,30,59);
+    g.globalAlpha=1;
+   }else g.drawImage(img,x-15,y-59,30,59);
   }else{
    g.fillStyle='rgba(255,190,65,.45)';
    g.beginPath();g.ellipse(x,y-14,5,10+3*flicker,0,0,Math.PI*2);g.fill();
