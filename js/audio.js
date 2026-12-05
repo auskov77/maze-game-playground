@@ -36,6 +36,26 @@ window.GameAudio = (() => {
         source.start();
         return source;
     }
+    // Procedural PCM samples are cached; no fetch or local server needed.
+    function synth(name, duration, render, options = {}) {
+        if (!context || context.state !== 'running' || muted) return null;
+        if (!buffers.has(name)) {
+            const rate = context.sampleRate;
+            const buffer = context.createBuffer(1, Math.ceil(rate * duration), rate);
+            const data = buffer.getChannelData(0);
+            let noise = 0;
+            for (let i = 0; i < data.length; i++) {
+                const t = i / rate, white = Math.random() * 2 - 1;
+                noise += 0.13 * (white - noise);
+                const dry = render(t, white, noise);
+                const echo = i >= Math.floor(rate * 0.085) ? data[i - Math.floor(rate * 0.085)] * 0.12 : 0;
+                const fade = Math.min(1, t / 0.004, (duration - t) / 0.018);
+                data[i] = Math.max(-1, Math.min(1, (dry + echo) * Math.max(0, fade)));
+            }
+            buffers.set(name, buffer);
+        }
+        return play(name, options);
+    }
     function play(name, options = {}) {
         if (!context || context.state !== 'running' || muted || !buffers.has(name)) return null;
         const source = context.createBufferSource(), gain = context.createGain();
@@ -63,5 +83,5 @@ window.GameAudio = (() => {
         })().finally(() => { pending = null; });
         return pending;
     }
-    return Object.freeze({unlock, load, play, stop, stopAll, setVolume, setMuted, testTone});
+    return Object.freeze({unlock, load, play, synth, stop, stopAll, setVolume, setMuted, testTone});
 })();
