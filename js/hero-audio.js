@@ -30,7 +30,12 @@ window.HeroSound = (() => {
     function cue(name,options={}) {
         const e=effects[name];
         const levels={step:.65,shot:.65,fall:.65,death:.75,whip:.8,heavyHit:.8};
-        return e&&api?.synth('hero:'+name,e[0],e[1],{...options,gain:(options.gain??1)*(levels[name]??1)});
+        const mix={...options,gain:(options.gain??1)*(levels[name]??1)};
+        if(['shot','fall','death'].includes(name)){
+            const recorded=api?.playRecorded(name,mix);
+            if(recorded)return recorded;
+        }
+        return e&&api?.synth('hero:'+name,e[0],e[1],mix);
     }
     let previous=null, pose='', lastTime=0, lastX=0, lastY=0, stepDistance=0, loop=null, idleSources=[];
     const idle=new Set(['torch','idleCompass','idleDrink','idleHat']);
