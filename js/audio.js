@@ -25,6 +25,7 @@ window.GameAudio = (() => {
             }
             if (context.state !== 'running') await context.resume();
             prepareRecorded();
+            prepareEnemies();
             return context.state === 'running';
         } catch (_) { return false; }
     }
@@ -61,6 +62,17 @@ window.GameAudio = (() => {
             return true;
         })().catch(()=>{recordedReady=null;return false;});
         return recordedReady;
+    }
+    let enemyReady=null;
+    function prepareEnemies(){
+        if(!context||!window.EnemyRecordedAudio)return Promise.resolve(false);
+        if(enemyReady)return enemyReady;
+        enemyReady=Promise.all(Object.entries(window.EnemyRecordedAudio).map(async ([name,base64])=>{
+            const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+            const buffer=await context.decodeAudioData(bytes.buffer);
+            buffers.set('enemy:'+name,buffer);
+        })).then(()=>true).catch(()=>{enemyReady=null;return false;});
+        return enemyReady;
     }
     function playRecorded(name,options={}) {
         return play('recorded:'+name,options);
@@ -106,8 +118,11 @@ window.GameAudio = (() => {
         const source = context.createBufferSource(), gain = context.createGain();
         source.buffer = buffers.get(name);
         source.loop = Boolean(options.loop);
+        source.playbackRate.value = Math.max(.5,Math.min(2,options.rate??1));
         gain.gain.value = Math.max(0, Math.min(1, options.gain ?? 1));
-        return attach(source, gain);
+        const started=attach(source, gain);
+        if(Number.isFinite(options.duration)&&options.duration>0)started.stop(context.currentTime+options.duration);
+        return started;
     }
     function stop(source) { if (source && active.has(source)) { try { source.stop(); } catch (_) {} } }
     function stopAll() { for (const source of active) stop(source); }
