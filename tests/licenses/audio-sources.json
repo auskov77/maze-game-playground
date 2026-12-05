@@ -1,0 +1,84 @@
+
+[
+    {
+        "id": 796666,
+        "name": "Mummy Zombie Death 1",
+        "username": "Frostnox",
+        "expectedLicense": "CC BY 4.0",
+        "task": "SND-09",
+        "bug": "BUG-026"
+    },
+    {
+        "id": 556711,
+        "name": "Rustling fabric",
+        "username": "NachtmahrTV",
+        "expectedLicense": "CC0 1.0",
+        "task": "SND-09",
+        "bug": "BUG-026"
+    },
+    {
+        "id": 187136,
+        "name": "BodyFall.wav",
+        "username": "000600",
+        "expectedLicense": "CC0 1.0",
+        "task": "SND-09",
+        "bug": "BUG-026"
+    },
+    {
+        "id": 202091,
+        "name": "Falling Bones",
+        "username": "spookymodem",
+        "expectedLicense": "CC0 1.0",
+        "task": "SND-10",
+        "bug": "BUG-027"
+    },
+    {
+        "id": 202102,
+        "name": "Rattling Bones",
+        "username": "spookymodem",
+        "expectedLicense": "CC0 1.0",
+        "task": "SND-10",
+        "bug": "BUG-027"
+    },
+    {
+        "id": 641302,
+        "name": "Bone Breaks & Crunches",
+        "username": "PoundSoundUK",
+        "expectedLicense": "CC BY 4.0",
+        "task": "SND-10",
+        "bug": "BUG-027"
+    },
+    {
+        "id": 467120,
+        "name": "Armor",
+        "username": "CalGre",
+        "expectedLicense": "CC0 1.0",
+        "task": "SND-11",
+        "bug": "BUG-028"
+    },
+    {
+        "id": 768295,
+        "name": "metalic_fall",
+        "username": "Chuksums",
+        "expectedLicense": "CC0 1.0",
+        "task": "SND-11",
+        "bug": "BUG-028"
+    },
+    {
+        "id": 504626,
+        "name": "Body Fall",
+        "username": "leonelmail",
+        "expectedLicense": "CC0 1.0",
+        "task": "SND-11",
+        "bug": "BUG-028"
+    },
+    {
+        "id": 464627,
+        "name": "Male_Grunt_2.wav",
+        "username": "D001447733",
+        "expectedLicense": "CC BY 3.0",
+        "exceptionApproved": true,
+        "task": "SND-11",
+        "bug": "BUG-028"
+    }
+]
