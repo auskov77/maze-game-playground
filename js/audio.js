@@ -1,6 +1,6 @@
 /* SND-01: shared Web Audio engine; works when opening index.html locally. */
 window.GameAudio = (() => {
-    let context = null, master = null, volume = 0.65, muted = false;
+    let context = null, master = null, volume = 0.25, muted = false;
     let pending = null;
     const buffers = new Map(), active = new Set();
     function applyVolume() {
@@ -14,7 +14,14 @@ window.GameAudio = (() => {
                 context = new AudioContext();
                 master = context.createGain();
                 master.gain.value = muted ? 0 : volume;
-                master.connect(context.destination);
+                const limiter = context.createDynamicsCompressor();
+                limiter.threshold.value = -18;
+                limiter.knee.value = 12;
+                limiter.ratio.value = 6;
+                limiter.attack.value = 0.003;
+                limiter.release.value = 0.15;
+                master.connect(limiter);
+                limiter.connect(context.destination);
             }
             if (context.state !== 'running') await context.resume();
             return context.state === 'running';
