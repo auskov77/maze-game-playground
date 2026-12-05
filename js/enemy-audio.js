@@ -1,4 +1,4 @@
-/* SND-03: positional enemy sound cues, independent of hero audio. */
+/* SND-03: enemy sound cues without distance attenuation, independent of hero audio. */
 window.EnemySound=(()=>{
     const api=window.GameAudio;
     const profiles={
@@ -12,11 +12,9 @@ window.EnemySound=(()=>{
         'Охранник':{step:'step',pace:35,rate:.83,attack:'shot',death:'death'}
     };
     const states=new Map();
-    function cue(e,hero,name,gain,rate=1,duration,range=240){
-        if(!hero||!e||!name)return null;
-        const distance=Math.hypot(e.x-hero.x,e.y-hero.y);
-        const attenuation=1/(1+(distance/range)**2);
-        const options={gain:gain*attenuation,rate,duration};
+    function cue(e,hero,name,gain,rate=1,duration){
+        if(!e||!name)return null;
+        const options={gain,rate,duration,channel:'enemy'};
         const source=['shot','death'].includes(name)?api?.playRecorded(name,options):api?.play('enemy:'+name,options);
         if(source){
             let state=states.get(e);
@@ -39,9 +37,9 @@ window.EnemySound=(()=>{
         if(e.kind==='Мумия'||e.kind==='Скелет'){
             const mummy=e.kind==='Мумия';
             const source=cue(e,hero,mummy?'hiss':'bones',1,
-                mummy?.78:.92,.85,900);
+                mummy?.78:.92,.85);
             if(!source)cue(e,hero,mummy?'growl':'impact',1,
-                mummy?.85:1,.85,900);
+                mummy?.85:1,.85);
             return;
         }
         const intimidating=['growl','grunt'].includes(p.attack);
