@@ -326,15 +326,20 @@ button('Проверить звук',async()=>{const ok=await window.GameAudio?.
 const audioPanel=document.createElement('div');
 audioPanel.style.cssText='display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px';
 const volumeLabel=document.createElement('label');
-volumeLabel.htmlFor='game-volume';volumeLabel.textContent='Громкость: 25%';
+volumeLabel.htmlFor='game-volume';volumeLabel.textContent='Общая громкость: 25%';
 const volumeSlider=document.createElement('input');
 volumeSlider.id='game-volume';volumeSlider.type='range';volumeSlider.min='0';volumeSlider.max='100';volumeSlider.value='25';
-volumeSlider.oninput=()=>{window.GameAudio?.setVolume(Number(volumeSlider.value)/100);volumeLabel.textContent='Громкость: '+volumeSlider.value+'%';};
+volumeSlider.oninput=()=>{window.GameAudio?.setVolume(Number(volumeSlider.value)/100);volumeLabel.textContent='Общая громкость: '+volumeSlider.value+'%';};
+const enemyVolumeLabel=document.createElement('label');
+enemyVolumeLabel.htmlFor='enemy-volume';enemyVolumeLabel.textContent='Громкость врагов: 100%';
+const enemyVolumeSlider=document.createElement('input');
+enemyVolumeSlider.id='enemy-volume';enemyVolumeSlider.type='range';enemyVolumeSlider.min='0';enemyVolumeSlider.max='100';enemyVolumeSlider.value='100';
+enemyVolumeSlider.oninput=()=>{window.GameAudio?.setEnemyVolume(Number(enemyVolumeSlider.value)/100);enemyVolumeLabel.textContent='Громкость врагов: '+enemyVolumeSlider.value+'%';};
 const muteButton=document.createElement('button');let audioMuted=false;
 muteButton.textContent='Выключить звук';muteButton.setAttribute('aria-pressed','false');
 muteButton.onclick=()=>{audioMuted=!audioMuted;window.GameAudio?.setMuted(audioMuted);muteButton.textContent=audioMuted?'Включить звук':'Выключить звук';muteButton.setAttribute('aria-pressed',String(audioMuted));};
-audioPanel.append(volumeLabel,volumeSlider,muteButton);$('actors').after(audioPanel);
+audioPanel.append(volumeLabel,volumeSlider,enemyVolumeLabel,enemyVolumeSlider,muteButton);$('actors').after(audioPanel);
 for(const event of ['pointerdown','keydown'])addEventListener(event,()=>{window.GameAudio?.unlock();},{passive:true});
-addEventListener('keydown',e=>{if(e.target===volumeSlider)return;const code=e.code;if(controls.some(c=>c[1]===code)||code==='Space'){e.preventDefault();if(!e.repeat)down(code)}});
+addEventListener('keydown',e=>{if(e.target===volumeSlider||e.target===enemyVolumeSlider)return;const code=e.code;if(controls.some(c=>c[1]===code)||code==='Space'){e.preventDefault();if(!e.repeat)down(code)}});
 addEventListener('keyup',e=>{up(e.code)});addEventListener('blur',()=>keys.clear());reset();requestAnimationFrame(loop);
 </script></html>
