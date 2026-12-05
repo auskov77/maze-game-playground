@@ -1,7 +1,7 @@
 /* SND-01: shared Web Audio engine; works when opening index.html locally. */
 window.GameAudio = (() => {
     let context = null, master = null, volume = 0.25, muted = false;
-    let pending = null;
+    let pending = null, enemyBus = null, enemyVolume = 1;
     const buffers = new Map(), active = new Set();
     function applyVolume() {
         if (master) master.gain.setTargetAtTime(muted ? 0 : volume, context.currentTime, 0.015);
@@ -14,6 +14,9 @@ window.GameAudio = (() => {
                 context = new AudioContext();
                 master = context.createGain();
                 master.gain.value = muted ? 0 : volume;
+                enemyBus = context.createGain();
+                enemyBus.gain.value = enemyVolume;
+                enemyBus.connect(master);
                 const limiter = context.createDynamicsCompressor();
                 limiter.threshold.value = -18;
                 limiter.knee.value = 12;
@@ -86,8 +89,8 @@ window.GameAudio = (() => {
             buffers.set(name, buffer); return true;
         }).catch(() => false);
     }
-    function attach(source, gain, loop = false) {
-        source.connect(gain); gain.connect(master);
+    function attach(source, gain, channel = 'hero') {
+        source.connect(gain); gain.connect(channel === 'enemy' ? enemyBus : master);
         active.add(source);
         source.onended = () => { active.delete(source); source.disconnect(); gain.disconnect(); };
         source.start();
@@ -120,13 +123,18 @@ window.GameAudio = (() => {
         source.loop = Boolean(options.loop);
         source.playbackRate.value = Math.max(.5,Math.min(2,options.rate??1));
         gain.gain.value = Math.max(0, Math.min(1, options.gain ?? 1));
-        const started=attach(source, gain);
+        const started=attach(source, gain, options.channel);
         if(Number.isFinite(options.duration)&&options.duration>0)started.stop(context.currentTime+options.duration);
         return started;
     }
     function stop(source) { if (source && active.has(source)) { try { source.stop(); } catch (_) {} } }
     function stopAll() { for (const source of active) stop(source); }
     function setVolume(value) { if (Number.isFinite(value)) { volume = Math.max(0, Math.min(1, value)); applyVolume(); } }
+    function setEnemyVolume(value) {
+        if (!Number.isFinite(value)) return;
+        enemyVolume = Math.max(0, Math.min(1, value));
+        if (enemyBus) enemyBus.gain.setTargetAtTime(enemyVolume, context.currentTime, 0.015);
+    }
     function setMuted(value) { muted = Boolean(value); applyVolume(); }
     function testTone() {
         if (pending) return pending;
@@ -143,5 +151,5 @@ window.GameAudio = (() => {
         })().finally(() => { pending = null; });
         return pending;
     }
-    return Object.freeze({unlock, load, play, synth, prepareRecorded, playRecorded, stop, stopAll, setVolume, setMuted, testTone});
+    return Object.freeze({unlock, load, play, synth, prepareRecorded, playRecorded, stop, stopAll, setVolume, setEnemyVolume, setMuted, testTone});
 })();
