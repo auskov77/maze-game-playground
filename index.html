@@ -1,6 +1,6 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Побег из лабиринта — полигон</title><style>
 *{box-sizing:border-box}body{margin:0;background:#211710;color:#ffe5ad;font:16px Georgia,serif;text-align:center}main{max-width:1100px;margin:auto;padding:12px}h1{margin:8px}button{background:#74331e;color:#ffe5ad;border:2px solid #c7964d;border-radius:6px;padding:9px;cursor:pointer;font:inherit;touch-action:none}button.active{background:#b17a36;color:#211710}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px}canvas{width:100%;background:#172b2e;border:3px solid #b17a36;display:block}p{margin:8px}
-</style><main><h1>Побег из лабиринта — полигон анимаций</h1><nav id="controls"></nav><canvas id="field" width="1000" height="420"></canvas><p id="status" role="status"></p><nav id="actors"></nav><p>Удерживайте стрелки для движения. Враги патрулируют и периодически угрожают. Повторное нажатие на кнопку врага убирает его.</p></main><script src="js/audio.js"></script><script>
+</style><main><h1>Побег из лабиринта — полигон анимаций</h1><nav id="controls"></nav><canvas id="field" width="1000" height="420"></canvas><p id="status" role="status"></p><nav id="actors"></nav><p>Удерживайте стрелки для движения. Враги патрулируют и периодически угрожают. Повторное нажатие на кнопку врага убирает его.</p></main><script src="js/audio.js"></script><script src="js/hero-audio.js"></script><script>
 const $=id=>document.getElementById(id),g=$('field').getContext('2d'),keys=new Set(),floor=350,pitLeft=440,pitRight=560;
 const solid=x=>x<=pitLeft||x>=pitRight;
 const torchFrames=[...Array.from({length:4},(_,i)=>({stage:'draw',p:i/3})),...Array.from({length:4},(_,i)=>({stage:'light',p:i/3})),...Array.from({length:4},(_,i)=>({stage:'raise',p:i/3})),...Array.from({length:28},(_,i)=>({stage:'hold',p:i/27})),...Array.from({length:4},(_,i)=>({stage:'out',p:i/3})),...Array.from({length:5},(_,i)=>({stage:'throw',p:i/4}))];
@@ -44,13 +44,13 @@ function drawTorch(e){const f=torchFrames[Math.min(torchFrames.length-1,Math.flo
 
 const types=['Мумия','Скелет','Страж','Культист','Наёмник','Крокодил','Лучник','Охранник'];
 let hero,enemies,shots,fx,last=0,clock=0,enabled=true;
-function reset(){keys.clear();hero={x:100,y:floor,vy:0,dir:1,pose:'idle',t:0,dead:false};enemies=[];shots=[];fx=[];enabled=true;refresh();$('status').textContent='Герой готов'}
+function reset(){window.HeroSound?.reset();keys.clear();hero={x:100,y:floor,vy:0,dir:1,pose:'idle',t:0,dead:false};enemies=[];shots=[];fx=[];enabled=true;refresh();$('status').textContent='Герой готов'}
 function refresh(){document.querySelectorAll('[data-enemy]').forEach(b=>b.classList.toggle('active',enemies.some(e=>e.kind===b.dataset.enemy&&!e.dead)))}
 function spawn(kind){let e=enemies.find(e=>e.kind===kind&&!e.dead);if(e){enemies=enemies.filter(x=>x!==e)}else{enemies.push({kind,x:680+Math.random()*180,y:floor,dir:-1,t:0,pose:'walk',dead:false,lifeState:'alive',cycle:0})}refresh()}
 const idleActions=['torch','idleCompass','idleDrink','idleHat'];
-function interruptIdleAction(){if(idleActions.includes(hero.pose)){hero.pose='idle';hero.t=0;hero.fired=false;}hero.idleTime=0;}
+function interruptIdleAction(){if(idleActions.includes(hero.pose)){window.HeroSound?.stopIdle();hero.pose='idle';hero.t=0;hero.fired=false;}hero.idleTime=0;}
 function action(p){if(!enabled||hero.dead)return;interruptIdleAction();if(hero.pose==='standUp'||(hero.pose==='crouch'&&!keys.has('ArrowDown'))){hero.pose='idle';hero.t=0;}if(hero.pose!=='idle'&&hero.pose!=='walk')return;if(p==='jump'){if(hero.y===floor&&solid(hero.x)){hero.vy=-650;hero.pose='jump';hero.t=0}return}hero.pose=p;hero.t=0;hero.fired=false}
-function fire(e,enemy,arrow=false){shots.push({x:e.x+e.dir*27,y:e.y-43,v:e.dir*(arrow?390:760),enemy,arrow});fx.push({x:e.x+e.dir*30,y:e.y-43,t:0})}
+function fire(e,enemy,arrow=false){if(!enemy)window.HeroSound?.cue('shot');shots.push({x:e.x+e.dir*27,y:e.y-43,v:e.dir*(arrow?390:760),enemy,arrow});fx.push({x:e.x+e.dir*30,y:e.y-43,t:0})}
 const enemyDeathDuration={punchDeath:.8,kickDeath:1.2,whipDeath:1,shotDeath:.8};
 function kill(e,pose){if(e.dead)return;e.dead=true;e.pose=pose;e.t=0;fx.push({x:e.x,y:e.y-40,t:0});if(e===hero){keys.clear();$('status').textContent='Герой погиб — нажмите «Герой / возродить» для повторного появления'}else{e.lifeState='dying';e.fired=true;refresh()}}
 function victory(e){if(!e.dead){e.pose='victory';e.t=0;e.cycle=0}}
@@ -59,10 +59,12 @@ function resolveMelee(){
  const attack=meleeAttacks[hero.pose];
  if(!attack||hero.fired||hero.t<attack.frame/(spriteManifest.animations[hero.pose]?.fps||7))return;
  hero.fired=true;
+ window.HeroSound?.cue(hero.pose);
  for(const e of enemies){
   const dx=(e.x-hero.x)*hero.dir;
   if(e.dead||dx<=0||dx>attack.range||Math.abs(hero.y-e.y)>35)continue;
   if(e.kind==='Крокодил'&&hero.pose!=='whip')break;
+  window.HeroSound?.cue(hero.pose==='kick'?'heavyHit':'hit');
   if(hero.pose==='punch'){
    e.deathDirection=hero.dir;
    kill(e,'punchDeath');
@@ -314,12 +316,12 @@ function drawDeathNotice(){
  g.fillText('Герой / возродить',500,y+56,w-12);
  g.restore();
 }
-function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);paint();drawDeathNotice();requestAnimationFrame(loop)}
+function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);window.HeroSound?.update(hero,enabled,floor);paint();drawDeathNotice();requestAnimationFrame(loop)}
 const controls=[['← Влево','ArrowLeft'],['→ Вправо','ArrowRight'],['↑ Прыжок','ArrowUp'],['↓ Присесть','ArrowDown'],['Z Выстрел','KeyZ'],['X Кулак','KeyX'],['C Хлыст','KeyC'],['B Нога','KeyB']];const acts={ArrowUp:'jump',Space:'jump',KeyZ:'shoot',KeyX:'punch',KeyC:'whip',KeyB:'kick'};
 function down(k){if(hero.dead)return;interruptIdleAction();keys.add(k);if(acts[k])action(acts[k])}function up(k){keys.delete(k)}
 for(const [label,k] of controls){let b=document.createElement('button');b.textContent=label;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(k)};b.onpointerup=b.onpointercancel=()=>up(k);b.onclick=e=>{if(e.detail===0&&acts[k])action(acts[k])};$('controls').append(b)}
 function button(label,fn,kind){let b=document.createElement('button');b.textContent=label;b.onclick=fn;if(kind)b.dataset.enemy=kind;$('actors').append(b)}
-button('Герой / возродить',()=>{hero={x:100,y:floor,vy:0,dir:1,pose:'idle',t:0,dead:false};enabled=true;$('status').textContent='Герой готов'});for(const k of types)button(k,()=>spawn(k),k);button('Сброс',()=>{window.GameAudio?.stopAll();reset();});
+button('Герой / возродить',()=>{window.GameAudio?.stopAll();window.HeroSound?.reset();hero={x:100,y:floor,vy:0,dir:1,pose:'idle',t:0,dead:false};enabled=true;$('status').textContent='Герой готов'});for(const k of types)button(k,()=>spawn(k),k);button('Сброс',()=>{window.GameAudio?.stopAll();reset();});
 button('Проверить звук',async()=>{const ok=await window.GameAudio?.testTone();$('status').textContent=ok?'Проверка звука: сигнал воспроизведён':'Звук недоступен — проверьте настройки браузера';});
 for(const event of ['pointerdown','keydown'])addEventListener(event,()=>{window.GameAudio?.unlock();},{passive:true});
 addEventListener('keydown',e=>{const code=e.code;if(controls.some(c=>c[1]===code)||code==='Space'){e.preventDefault();if(!e.repeat)down(code)}});
