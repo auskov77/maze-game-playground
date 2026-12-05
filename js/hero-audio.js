@@ -5,19 +5,21 @@ window.HeroSound = (() => {
     const decay = (t,k) => Math.exp(-t*k);
     const thud = (t,w,n) => (0.65*sin(t,85)+0.65*n+0.12*w)*decay(t,22);
     const rustle = (t,w,n) => (w-n)*0.25*Math.sin(Math.PI*Math.min(1,t/.24))**2;
+    // Layered transient sounds: heel/toe, muzzle report, air and body impact.
+    const pulse = (t,start,k) => t<start?0:Math.exp(-(t-start)*k);
     const effects = {
-        step:[.23,(t,w,n)=>thud(t,w,n)*.55+(t>.045?.16*w*decay(t-.045,28):0)],
+        step:[.26,(t,w,n)=>(.48*n+.12*w)*pulse(t,0,45)+(.32*n+.20*(w-n))*pulse(t,.055,52)+.06*(w-n)*pulse(t,.085,24)],
         jump:[.32,(t,w,n)=>thud(t,w,n)*.32+rustle(t,w,n)],
         land:[.38,(t,w,n)=>thud(t,w,n)*.8],
         cloth:[.28,rustle],
-        shot:[.62,(t,w,n)=>(.85*w+.55*n+.35*sin(t,65))*decay(t,15)],
+        shot:[.85,(t,w,n)=>.72*(w-n)*pulse(t,0,85)+.75*n*pulse(t,0,19)+.18*n*pulse(t,.11,28)+.10*n*pulse(t,.23,22)],
         punch:[.23,(t,w,n)=>(w-n)*.35*decay(t,16)],
         kick:[.28,(t,w,n)=>(w-n)*.5*decay(t,12)],
         whip:[.34,(t,w,n)=>(w-n)*(.22*decay(t,9)+.85*decay(Math.abs(t-.065),130))],
         hit:[.25,thud],
         heavyHit:[.38,(t,w,n)=>thud(t,w,n)*1.2],
-        fall:[.8,(t,w,n)=>.22*(n+.25*sin(t,160-70*t))*decay(t,3)],
-        death:[.55,(t,w,n)=>.3*n*decay(t,5)+(t>.22?thud(t-.22,w,n)*.8:0)],
+        fall:[1.05,(t,w,n)=>(.36*n+.065*(w-n))*Math.sin(Math.PI*Math.min(1,t/1.05))*decay(t,1.7)],
+        death:[.82,(t,w,n)=>.24*n*pulse(t,0,12)+.12*(w-n)*pulse(t,.16,16)+(.65*n+.09*w)*pulse(t,.38,19)+.10*(w-n)*pulse(t,.49,24)],
         ignite:[.24,(t,w,n)=>(w-n)*.5*decay(t,13)],
         flame:[.73,(t,w,n)=>.16*n+.045*w*(Math.sin(t*92)**8)],
         extinguish:[.25,(t,w,n)=>(w-n)*.24*decay(t,10)],
@@ -27,7 +29,8 @@ window.HeroSound = (() => {
     };
     function cue(name,options={}) {
         const e=effects[name];
-        return e&&api?.synth('hero:'+name,e[0],e[1],options);
+        const levels={step:.65,shot:.65,fall:.65,death:.75,whip:.8,heavyHit:.8};
+        return e&&api?.synth('hero:'+name,e[0],e[1],{...options,gain:(options.gain??1)*(levels[name]??1)});
     }
     let previous=null, pose='', lastTime=0, lastX=0, lastY=0, stepDistance=0, loop=null, idleSources=[];
     const idle=new Set(['torch','idleCompass','idleDrink','idleHat']);
