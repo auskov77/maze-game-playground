@@ -24,8 +24,46 @@ window.GameAudio = (() => {
                 limiter.connect(context.destination);
             }
             if (context.state !== 'running') await context.resume();
+            prepareRecorded();
             return context.state === 'running';
         } catch (_) { return false; }
+    }
+    let recordedReady = null;
+    function prepareRecorded() {
+        if (!context || !window.HeroRecordedAudio) return Promise.resolve(false);
+        if (recordedReady) return recordedReady;
+        recordedReady = (async () => {
+            const entries = Object.entries(window.HeroRecordedAudio);
+            for (const [name, base64] of entries) {
+                const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+                const decoded = await context.decodeAudioData(bytes.buffer);
+                buffers.set('recorded:'+name, decoded);
+            }
+            const voice = buffers.get('recorded:deathVoice');
+            const impact = buffers.get('recorded:deathImpact');
+            const rate = context.sampleRate;
+            const out = context.createBuffer(1, Math.round(rate*0.95), rate);
+            const dst = out.getChannelData(0);
+            function mix(source, start, gain, fade, limit) {
+                const src=source.getChannelData(0);
+                const length=Math.min(src.length,Math.floor(rate*limit),dst.length-start);
+                for(let i=0;i<length;i++){
+                    const envelope=Math.min(1,(length-i)/(rate*fade));
+                    dst[start+i]+=src[i]*gain*envelope;
+                }
+            }
+            mix(voice,0,.65,.05,.43);
+            mix(impact,Math.round(rate*.40),.48,.12,.55);
+            buffers.set('recorded:death',out);
+            const fall=buffers.get('recorded:fall');
+            const f=fall.getChannelData(0);
+            for(let i=0;i<f.length;i++)f[i]*=Math.pow(1-i/f.length,1.25);
+            return true;
+        })().catch(()=>{recordedReady=null;return false;});
+        return recordedReady;
+    }
+    function playRecorded(name,options={}) {
+        return play('recorded:'+name,options);
     }
     function load(name, url) {
         if (!context) return Promise.resolve(false);
@@ -90,5 +128,5 @@ window.GameAudio = (() => {
         })().finally(() => { pending = null; });
         return pending;
     }
-    return Object.freeze({unlock, load, play, synth, stop, stopAll, setVolume, setMuted, testTone});
+    return Object.freeze({unlock, load, play, synth, prepareRecorded, playRecorded, stop, stopAll, setVolume, setMuted, testTone});
 })();
