@@ -46,9 +46,17 @@ function loadMummyResources(){
 loadMummyResources();
 window.MummyResources=mummyResources;
 function drawMummySprite(e){
- if(e.kind!=='Мумия'||e.dead||e.lifeState!=='alive')return false;
- const frame=mummyResources.manifest?.animations?.idle?.frames?.[0];
- const image=frame&&mummyResources.images.get('idle/'+frame);
+ if(e.kind!=='Мумия')return false;
+ const animation=mummyResources.manifest?.animations?.[e.pose];
+ if(!animation)return false;
+ const {frames,fps,loop}=animation;
+ const last=frames.length-1;
+ const deathDuration=e.dead?enemyDeathDuration[e.pose]:undefined;
+ // Fit the death sprites into the existing combat timeline.
+ const framePosition=deathDuration?e.t/deathDuration*frames.length:e.t*fps;
+ const frameIndex=Math.max(0,Math.floor(framePosition));
+ const index=loop?frameIndex%frames.length:Math.min(frameIndex,last);
+ const image=mummyResources.images.get(e.pose+'/'+frames[index]);
  if(!image?.complete||!image.naturalWidth)return false;
  const scale=0.20,width=512*scale,height=512*scale;
  const anchorX=256,anchorY=472;

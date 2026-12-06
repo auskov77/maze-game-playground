@@ -44,6 +44,8 @@ async function captureMummy(page, direction, diagnostic = false) {
         mummy.x = 780;
 	mummy.y = eval('floor');
 	mummy.dir = direction;
+        mummy.pose = 'idle';
+        mummy.t = 0;
 
         const calls = [];
         const originalDrawImage = ctx.drawImage;
