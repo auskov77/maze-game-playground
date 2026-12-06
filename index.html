@@ -321,7 +321,7 @@ const controls=[['← Влево','ArrowLeft'],['→ Вправо','ArrowRight']
 function down(k){if(hero.dead)return;interruptIdleAction();keys.add(k);if(acts[k])action(acts[k])}function up(k){keys.delete(k)}
 for(const [label,k] of controls){let b=document.createElement('button');b.textContent=label;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(k)};b.onpointerup=b.onpointercancel=()=>up(k);b.onclick=e=>{if(e.detail===0&&acts[k])action(acts[k])};$('controls').append(b)}
 function button(label,fn,kind){let b=document.createElement('button');b.textContent=label;b.onclick=fn;if(kind)b.dataset.enemy=kind;$('actors').append(b)}
-button('Герой / возродить',()=>{window.GameAudio?.stopAll();window.EnemySound?.reset();window.HeroSound?.reset();hero={x:100,y:floor,vy:0,dir:1,pose:'idle',t:0,dead:false};enabled=true;$('status').textContent='Герой готов'});for(const k of types)button(k,()=>spawn(k),k);button('Сброс',()=>{window.GameAudio?.stopAll();reset();});
+button('Герой / возродить',()=>{window.GameAudio?.stopAll();window.EnemySound?.reset();window.HeroSound?.reset();keys.clear();hero={x:100,y:floor,vy:0,dir:1,pose:'idle',t:0,dead:false};enabled=true;$('status').textContent='Герой готов'});for(const k of types)button(k,()=>spawn(k),k);button('Сброс',()=>{window.GameAudio?.stopAll();reset();});
 button('Проверить звук',async()=>{const ok=await window.GameAudio?.testTone();$('status').textContent=ok?'Проверка звука: сигнал воспроизведён':'Звук недоступен — проверьте настройки браузера';});
 const audioPanel=document.createElement('div');
 audioPanel.style.cssText='display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px';
