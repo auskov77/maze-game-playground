@@ -5,7 +5,9 @@
   "description": "2D platformer game and automated test infrastructure",
   "type": "commonjs",
   "scripts": {
-    "test:licenses": "node --test tests/licenses/audio-licenses.test.js",
+    "test:licenses:local": "node --test tests/licenses/audio-licenses.local.test.js",
+    "test:licenses:api": "node --test tests/licenses/audio-licenses.test.js",
+    "test:licenses": "npm run test:licenses:local && npm run test:licenses:api",
     "serve:test": "node scripts/serve-test.js",
     "test:e2e": "playwright test",
     "test:smoke": "playwright test tests/e2e/smoke.spec.js",
