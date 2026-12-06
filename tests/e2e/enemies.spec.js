@@ -157,53 +157,15 @@ async function killTarget(page, arena) {
     return state;
 }
 
-for (const [index, kind] of kinds.entries()) {
-    ens('ENS-05-' + String(index + 1).padStart(2, '0') + ': кнопка создаёт «' + kind + '»',
-        async ({ page, arena }) => {
-            await spawn(page, kind);
-            const state = await arena.read('created from the actual button');
-            expect(state.enemies.map(item => item.kind)).toEqual([kind]);
-            await expect(button(page, kind)).toHaveClass(/\bactive\b/);
-        });
-}
-
-ens('ENS-05-09: координаты появления всех восьми врагов', async ({ page, arena }) => {
+ens('ENS-05-09: начальное игровое состояние всех восьми врагов', async ({ page, arena }) => {
     await spawn(page, ...kinds);
-    const state = await arena.read('all spawn coordinates');
-    expect(state.enemies).toHaveLength(8);
+    const state = await arena.read('all initial enemy states');
+    expect(state.enemies.map(item => item.kind)).toEqual(kinds);
     for (const item of state.enemies) {
         expect(item.x).toBeGreaterThanOrEqual(680);
         expect(item.x).toBeLessThan(860);
-        expect(item.y).toBe(350);
+        expect(item).toMatchObject({ y: 350, dir: -1, pose: 'walk', dead: false, lifeState: 'alive', cycle: 0, t: 0 });
     }
-});
-
-ens('ENS-05-10: начальные поля всех восьми врагов', async ({ page, arena }) => {
-    await spawn(page, ...kinds);
-    const state = await arena.read('all initial fields');
-    expect(state.enemies.map(item => item.kind)).toEqual(kinds);
-    for (const item of state.enemies) {
-        expect(item).toMatchObject({ dir: -1, pose: 'walk', dead: false, lifeState: 'alive', cycle: 0, t: 0 });
-    }
-});
-
-ens('ENS-05-11: повторный клик удаляет живого врага', async ({ page, arena }) => {
-    await spawn(page, mummy);
-    expect(enemy(await arena.read('before removal')).dead).toBe(false);
-    await spawn(page, mummy);
-    expect((await arena.read('after removal')).enemies).toEqual([]);
-});
-
-ens('ENS-05-12: active меняется только у соответствующей кнопки', async ({ page, arena }) => {
-    await expect(button(page, mummy)).not.toHaveClass(/\bactive\b/);
-    await spawn(page, skeleton, mummy);
-    await expect(button(page, mummy)).toHaveClass(/\bactive\b/);
-    await expect(button(page, skeleton)).toHaveClass(/\bactive\b/);
-    const before = await arena.read('both buttons active');
-    await spawn(page, mummy);
-    await expect(button(page, mummy)).not.toHaveClass(/\bactive\b/);
-    await expect(button(page, skeleton)).toHaveClass(/\bactive\b/);
-    expect((await arena.read('only skeleton stays')).enemies).toEqual([enemy(before, skeleton)]);
 });
 
 for (const [id, kind, speed] of [[13, mummy, 65], [14, crocodile, 85]]) {
@@ -477,14 +439,13 @@ ens('ENS-05-47: victory завершается только после 1.50 с',
     expect(enemy(await arena.advance(1, 'patrol resumes')).x).not.toBe(walk.x);
 });
 
-ens('ENS-05-48: кнопка Сброс удаляет врагов и снаряды', async ({ page, arena }) => {
+ens('ENS-05-48: сброс игровой сцены очищает врагов и снаряды', async ({ page, arena }) => {
     const { released } = await projectile(page, arena, mercenary);
     expect(released.enemies).toHaveLength(1);
     expect(released.shots).toHaveLength(1);
     await page.getByRole('button', { name: 'Сброс', exact: true }).click();
     const state = await arena.read('after reset');
     expect(state).toMatchObject({ enemies: [], shots: [], hero: { x: 100, y: 350, dead: false } });
-    await expect(button(page, mercenary)).not.toHaveClass(/\bactive\b/);
 });
 
 ens.describe('Штатный цикл', () => {

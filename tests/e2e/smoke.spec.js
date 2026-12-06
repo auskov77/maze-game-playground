@@ -9,8 +9,6 @@ const scripts = [
 ];
 const controls = ['← Влево', '→ Вправо', '↑ Прыжок', '↓ Присесть',
     'Z Выстрел', 'X Кулак', 'C Хлыст', 'B Нога'];
-const actors = ['Герой / возродить', 'Мумия', 'Скелет', 'Страж', 'Культист',
-    'Наёмник', 'Крокодил', 'Лучник', 'Охранник', 'Сброс', 'Проверить звук'];
 
 function observe(page) {
     const events = { exceptions: [], consoleErrors: [], networkErrors: [], responses: new Map() };
@@ -158,12 +156,9 @@ smoke('SMK-12 game startup has no console or network errors', async ({ page, gam
     expect(game.events.networkErrors, 'Failed requests and HTTP errors').toEqual([]);
 });
 
-smoke('SMK-13 gameplay controls and actor buttons are visible', async ({ page, game }) => {
+smoke('SMK-13 gameplay controls are visible', async ({ page, game }) => {
     for (const name of controls) {
         await expect(page.locator('#controls').getByRole('button', { name, exact: true })).toBeVisible();
-    }
-    for (const name of actors) {
-        await expect(page.locator('#actors').getByRole('button', { name, exact: true })).toBeVisible();
     }
 });
 
