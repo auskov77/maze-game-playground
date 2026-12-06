@@ -1,0 +1,143 @@
+{
+  "id": "mummy",
+  "width": 512,
+  "height": 512,
+  "animations": {
+    "idle": {
+      "fps": 6,
+      "loop": true,
+      "frames": [
+        "idle/01.png",
+        "idle/02.png",
+        "idle/03.png",
+        "idle/04.png",
+        "idle/05.png",
+        "idle/06.png"
+      ]
+    },
+    "walk": {
+      "fps": 10,
+      "loop": true,
+      "frames": [
+        "walk/01.png",
+        "walk/02.png",
+        "walk/03.png",
+        "walk/04.png",
+        "walk/05.png",
+        "walk/06.png",
+        "walk/07.png",
+        "walk/08.png",
+        "walk/09.png",
+        "walk/10.png",
+        "walk/11.png",
+        "walk/12.png"
+      ]
+    },
+    "attack": {
+      "fps": 12,
+      "loop": false,
+      "frames": [
+        "attack/01.png",
+        "attack/02.png",
+        "attack/03.png",
+        "attack/04.png",
+        "attack/05.png",
+        "attack/06.png",
+        "attack/07.png",
+        "attack/08.png",
+        "attack/09.png",
+        "attack/10.png",
+        "attack/11.png",
+        "attack/12.png"
+      ]
+    },
+    "punchDeath": {
+      "fps": 10,
+      "loop": false,
+      "frames": [
+        "punchDeath/01.png",
+        "punchDeath/02.png",
+        "punchDeath/03.png",
+        "punchDeath/04.png",
+        "punchDeath/05.png",
+        "punchDeath/06.png",
+        "punchDeath/07.png",
+        "punchDeath/08.png",
+        "punchDeath/09.png",
+        "punchDeath/10.png"
+      ]
+    },
+    "kickDeath": {
+      "fps": 12,
+      "loop": false,
+      "frames": [
+        "kickDeath/01.png",
+        "kickDeath/02.png",
+        "kickDeath/03.png",
+        "kickDeath/04.png",
+        "kickDeath/05.png",
+        "kickDeath/06.png",
+        "kickDeath/07.png",
+        "kickDeath/08.png",
+        "kickDeath/09.png",
+        "kickDeath/10.png",
+        "kickDeath/11.png",
+        "kickDeath/12.png",
+        "kickDeath/13.png",
+        "kickDeath/14.png"
+      ]
+    },
+    "whipDeath": {
+      "fps": 12,
+      "loop": false,
+      "frames": [
+        "whipDeath/01.png",
+        "whipDeath/02.png",
+        "whipDeath/03.png",
+        "whipDeath/04.png",
+        "whipDeath/05.png",
+        "whipDeath/06.png",
+        "whipDeath/07.png",
+        "whipDeath/08.png",
+        "whipDeath/09.png",
+        "whipDeath/10.png",
+        "whipDeath/11.png",
+        "whipDeath/12.png"
+      ]
+    },
+    "shotDeath": {
+      "fps": 12,
+      "loop": false,
+      "frames": [
+        "shotDeath/01.png",
+        "shotDeath/02.png",
+        "shotDeath/03.png",
+        "shotDeath/04.png",
+        "shotDeath/05.png",
+        "shotDeath/06.png",
+        "shotDeath/07.png",
+        "shotDeath/08.png",
+        "shotDeath/09.png",
+        "shotDeath/10.png",
+        "shotDeath/11.png",
+        "shotDeath/12.png"
+      ]
+    },
+    "victory": {
+      "fps": 8,
+      "loop": false,
+      "frames": [
+        "victory/01.png",
+        "victory/02.png",
+        "victory/03.png",
+        "victory/04.png",
+        "victory/05.png",
+        "victory/06.png",
+        "victory/07.png",
+        "victory/08.png",
+        "victory/09.png",
+        "victory/10.png"
+      ]
+    }
+  }
+}

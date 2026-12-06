@@ -21,6 +21,9 @@
     "test:death": "playwright test tests/e2e/death-respawn.spec.js",
     "test:audio": "playwright test tests/e2e/audio.spec.js",
     "test:resources": "playwright test tests/e2e/resources.spec.js",
+    "test:mummy:resources": "playwright test tests/e2e/mummy-resources.spec.js",
+    "test:mummy:loader": "playwright test tests/e2e/mummy-loader.spec.js",
+    "test:mummy:render": "playwright test tests/e2e/mummy-render.spec.js",
     "report:e2e": "playwright show-report"
   },
   "devDependencies": {
