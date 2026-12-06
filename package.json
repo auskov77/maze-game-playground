@@ -18,6 +18,7 @@
     "test:combat": "playwright test tests/e2e/combat.spec.js",
     "test:enemies": "playwright test tests/e2e/enemies.spec.js",
     "test:death": "playwright test tests/e2e/death-respawn.spec.js",
+    "test:audio": "playwright test tests/e2e/audio.spec.js",
     "report:e2e": "playwright show-report"
   },
   "devDependencies": {
