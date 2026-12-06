@@ -15,6 +15,7 @@
     "test:e2e": "playwright test",
     "test:smoke": "playwright test tests/e2e/smoke.spec.js",
     "test:controls": "playwright test tests/e2e/controls.spec.js",
+    "test:combat": "playwright test tests/e2e/combat.spec.js",
     "report:e2e": "playwright show-report"
   },
   "devDependencies": {
