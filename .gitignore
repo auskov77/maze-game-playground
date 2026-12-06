@@ -1,0 +1,21 @@
+# Node.js dependencies
+/node_modules/
+
+# IntelliJ IDEA
+/.idea/
+
+# Playwright artifacts
+/playwright-report/
+/test-results/
+/playwright/.cache/
+
+# Temporary files
+/tmp/
+
+# Local environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# npm logs
+npm-debug.log*
