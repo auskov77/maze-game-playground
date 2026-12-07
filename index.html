@@ -55,7 +55,7 @@ function drawMummySprite(e){
  // Fit the death sprites into the existing combat timeline.
  const framePosition=deathDuration?e.t/deathDuration*frames.length:e.t*fps;
  const frameIndex=Math.max(0,Math.floor(framePosition));
- const index=loop?frameIndex%frames.length:Math.min(frameIndex,last);
+ const index=e.pose==='idle'?0:loop?frameIndex%frames.length:Math.min(frameIndex,last);
  const image=mummyResources.images.get(e.pose+'/'+frames[index]);
  if(!image?.complete||!image.naturalWidth)return false;
  const scale=0.20,width=512*scale,height=512*scale;
@@ -101,7 +101,7 @@ function action(p){if(!enabled||hero.dead)return;interruptIdleAction();if(hero.p
 function fire(e,enemy,arrow=false){if(!enemy)window.HeroSound?.cue('shot');shots.push({x:e.x+e.dir*27,y:e.y-43,v:e.dir*(arrow?390:760),enemy,arrow});fx.push({x:e.x+e.dir*30,y:e.y-43,t:0})}
 const enemyDeathDuration={punchDeath:.8,kickDeath:1.2,whipDeath:1,shotDeath:.8};
 function kill(e,pose){if(e.dead)return;e.dead=true;e.pose=pose;e.t=0;fx.push({x:e.x,y:e.y-40,t:0});if(e===hero){keys.clear();$('status').textContent='Герой погиб — нажмите «Герой / возродить» для повторного появления'}else{window.EnemySound?.death(e,hero);e.lifeState='dying';e.fired=true;refresh()}}
-function victory(e){if(!e.dead){e.pose='victory';e.t=0;e.cycle=0}}
+function victory(e){if(!e.dead){const enteringVictory=e.pose!=='victory';e.pose='victory';e.t=0;e.cycle=0;if(enteringVictory&&e.kind==='Мумия')window.EnemySound?.attack(e,hero)}}
 const meleeAttacks={punch:{range:50,frame:2},kick:{range:75,frame:2},whip:{range:140,frame:3}};
 function resolveMelee(){
  const attack=meleeAttacks[hero.pose];

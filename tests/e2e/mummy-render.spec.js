@@ -72,7 +72,7 @@ test('MREN: missing idle PNG uses the procedural mummy in both directions', asyn
 
 test('MREN: gameplay poses select frames with looping and terminal frames', async ({ page }) => {
     const poses = [
-        [{ pose: 'idle', t: 0.2 }, 'idle/02.png'],
+        [{ pose: 'idle', t: 0.2 }, 'idle/01.png'],
         [{ pose: 'idle', t: 1 }, 'idle/01.png'],
         [{ pose: 'walk', t: 0.35 }, 'walk/04.png'],
         [{ pose: 'walk', t: 1.2 }, 'walk/01.png'],
@@ -102,6 +102,58 @@ test('MREN: gameplay poses select frames with looping and terminal frames', asyn
     );
     expect(bandages).toEqual([]);
     expect(failed).toEqual([]);
+});
+
+test('MREN-15: sprite anchor shares the collision boundary in both directions', async ({ page }) => {
+    await page.goto('/index.html');
+    await page.evaluate(() => window.MummyResources.promise);
+    await page.getByRole('button', { name: 'Мумия', exact: true }).click();
+
+    const result = await page.evaluate(() => {
+        const mummy = enemies.find(enemy => enemy.kind === 'Мумия' && !enemy.dead);
+        const floorY = floor;
+        const originalDrawImage = g.drawImage;
+        const rendered = [];
+        g.drawImage = function (image, ...args) {
+            if ((image.currentSrc || image.src || '').includes('/assets/enemies/mummy/')) {
+                const { a, b, c, d, e, f } = this.getTransform();
+                rendered.push({ args, matrix: { a, b, c, d, e, f } });
+            }
+            return originalDrawImage.call(this, image, ...args);
+        };
+        try {
+            const contacts = [];
+            for (const dir of [1, -1]) {
+                Object.assign(mummy, { x: 780, y: floorY, dir, pose: 'attack', t: 0, fired: false });
+                draw(mummy, false);
+                function touches(dx) {
+                    Object.assign(hero, {
+                        x: mummy.x + dir * dx, y: floorY, vy: 0,
+                        dead: false, inPit: false, pose: 'idle'
+                    });
+                    Object.assign(mummy, { pose: 'attack', t: 0, fired: false });
+                    update(0);
+                    return hero.dead;
+                }
+                contacts.push({ atBoundary: touches(27), inside: touches(26) });
+            }
+            return { rendered, contacts, floorY, mummyX: mummy.x };
+        } finally {
+            g.drawImage = originalDrawImage;
+        }
+    });
+
+    expect(result.rendered).toHaveLength(2);
+    for (const [index, dir] of [1, -1].entries()) {
+        expect(result.rendered[index].matrix).toEqual({
+            a: dir, b: 0, c: 0, d: 1, e: result.mummyX, f: result.floorY
+        });
+        expect(result.rendered[index].args).toEqual([-51.2, -94.4, 102.4, 102.4]);
+    }
+    expect(result.contacts).toEqual([
+        { atBoundary: false, inside: true },
+        { atBoundary: false, inside: true }
+    ]);
 });
 
 test('MREN: missing selected walk frame uses fallback just for that frame', async ({ page }) => {
