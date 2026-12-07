@@ -31,7 +31,7 @@ window.EnemySound=(()=>{
     function cue(e,hero,name,gain,rate=1,duration){
         if(!e||!name)return null;
         const options={gain,rate,duration,channel:'enemy'};
-        const source=['shot','death'].includes(name)?api?.playRecorded(name,options):api?.play('enemy:'+name,options);
+        const source=['shot','death','deathVoice'].includes(name)?api?.playRecorded(name,options):api?.play('enemy:'+name,options);
         if(source){
             let state=states.get(e);
             if(!state){state={x:e.x,distance:0,sources:new Set()};states.set(e,state);}
@@ -97,6 +97,15 @@ window.EnemySound=(()=>{
     }
     function death(e,hero){
         stop(e);
+        if(e.kind==='Культист'&&e.pose==='shotDeath')return;
+        if(e.kind==='Культист'&&e.pose==='kickDeath'){
+            cue(e,hero,'deathVoice',.7,1,.43);
+            return;
+        }
+        if(e.kind==='Культист'&&(e.pose==='punchDeath'||e.pose==='whipDeath')){
+            cue(e,hero,'deathVoice',.7,1,.43);
+            return;
+        }
         if(e.kind==='Страж'&&e.pose==='shotDeath'){
             cue(e,hero,'guardShotArmor',1);
             cue(e,hero,'guardShotPain',.85);
@@ -128,18 +137,26 @@ window.EnemySound=(()=>{
     }
     function victory(e,hero){
         if(e.kind==='Страж'&&!e.dead)cue(e,hero,'guardVictory',1);
+        if(e.kind==='Культист'&&!e.dead)cue(e,hero,'cultistVictoryLaugh',.8,1,.72);
     }
     function punchFall(e,hero){
         if(e.kind==='Страж'&&e.dead&&e.pose==='punchDeath')cue(e,hero,'guardPunchFall',1);
+        if(e.kind==='Культист'&&e.dead&&e.pose==='punchDeath')cue(e,hero,'cultistPunchLanding',1,1,.42);
     }
     function kickFall(e,hero){
         if(e.kind==='Страж'&&e.dead&&e.pose==='kickDeath')cue(e,hero,'guardKickFall',1);
+        if(e.kind==='Культист'&&e.dead&&e.pose==='kickDeath')cue(e,hero,'cultistKickLanding',1,1,.78);
     }
     function whipFall(e,hero){
+        if(e.kind==='Культист'&&e.dead&&e.pose==='whipDeath')cue(e,hero,'cultistWhipLanding',1,1,.62);
         if(e.kind==='Страж'&&e.dead&&e.pose==='whipDeath')cue(e,hero,'guardWhipFall',1);
     }
+    function shotPain(e,hero){
+        if(e.kind==='Культист'&&e.dead&&e.pose==='shotDeath')cue(e,hero,'cultistShotPain',.85);
+    }
     function shotFall(e,hero){
+        if(e.kind==='Культист'&&e.dead&&e.pose==='shotDeath')cue(e,hero,'cultistShotLanding',1);
         if(e.kind==='Страж'&&e.dead&&e.pose==='shotDeath')cue(e,hero,'guardShotFloor',1);
     }
-    return Object.freeze({update,attack,victory,punchFall,kickFall,whipFall,shotFall,prepareAttack,death,reset,stop});
+    return Object.freeze({update,attack,victory,punchFall,kickFall,whipFall,shotPain,shotFall,prepareAttack,death,reset,stop});
 })();

@@ -6,7 +6,7 @@ window.GameAudio = (() => {
     function applyVolume() {
         if (master) master.gain.setTargetAtTime(muted ? 0 : volume, context.currentTime, 0.015);
     }
-    let guardIntimidationReady, guardVictoryReady, guardPunchFallReady, guardKickFallReady, guardWhipFallReady, guardShotArmorReady, guardShotPainReady, guardShotFloorReady;
+    let guardIntimidationReady, guardVictoryReady, guardPunchFallReady, guardKickFallReady, guardWhipFallReady, guardShotArmorReady, guardShotPainReady, guardShotFloorReady, cultistVictoryReady, cultistPunchLandingReady, cultistKickLandingReady, cultistWhipLandingReady, cultistShotPainReady, cultistShotLandingReady;
     async function unlock() {
         try {
             if (!context) {
@@ -46,6 +46,18 @@ window.GameAudio = (() => {
                 .then(loaded=>{if(!loaded)guardShotPainReady=undefined;});
             guardShotFloorReady ??= load('enemy:guardShotFloor','assets/enemies/guard/shotDeath/guard-shot-floor.wav')
                 .then(loaded=>{if(!loaded)guardShotFloorReady=undefined;});
+            cultistVictoryReady ??= load('enemy:cultistVictoryLaugh','assets/audio/enemies/cultist-victory-laugh.wav')
+                .then(loaded=>{if(!loaded)cultistVictoryReady=undefined;});
+            cultistPunchLandingReady ??= load('enemy:cultistPunchLanding','assets/audio/enemies/cultist-punch-landing.wav')
+                .then(loaded=>{if(!loaded)cultistPunchLandingReady=undefined;});
+            cultistKickLandingReady ??= load('enemy:cultistKickLanding','assets/audio/enemies/cultist-kick-landing.wav')
+                .then(loaded=>{if(!loaded)cultistKickLandingReady=undefined;});
+            cultistWhipLandingReady ??= load('enemy:cultistWhipLanding','assets/audio/enemies/cultist-whip-landing.wav')
+                .then(loaded=>{if(!loaded)cultistWhipLandingReady=undefined;});
+            cultistShotPainReady ??= load('enemy:cultistShotPain','assets/audio/enemies/cultist-shot-pain.wav')
+                .then(loaded=>{if(!loaded)cultistShotPainReady=undefined;});
+            cultistShotLandingReady ??= load('enemy:cultistShotLanding','assets/audio/enemies/cultist-shot-landing.wav')
+                .then(loaded=>{if(!loaded)cultistShotLandingReady=undefined;});
             return context.state === 'running';
         } catch (_) { return false; }
     }

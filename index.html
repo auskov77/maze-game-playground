@@ -101,7 +101,7 @@ function action(p){if(!enabled||hero.dead)return;interruptIdleAction();if(hero.p
 function fire(e,enemy,arrow=false){if(!enemy)window.HeroSound?.cue('shot');shots.push({x:e.x+e.dir*27,y:e.y-43,v:e.dir*(arrow?390:760),enemy,arrow});fx.push({x:e.x+e.dir*30,y:e.y-43,t:0})}
 const enemyDeathDuration={punchDeath:.8,kickDeath:1.2,whipDeath:1,shotDeath:.8};
 function kill(e,pose){if(e.dead)return;e.dead=true;e.pose=pose;e.t=0;fx.push({x:e.x,y:e.y-40,t:0});if(e===hero){keys.clear();$('status').textContent='Герой погиб — нажмите «Герой / возродить» для повторного появления'}else{window.EnemySound?.death(e,hero);e.lifeState='dying';e.fired=true;refresh()}}
-function victory(e){if(!e.dead){const enteringVictory=e.pose!=='victory';e.pose='victory';e.t=0;e.cycle=0;if(enteringVictory&&e.kind==='Страж')e.victoryVoicePlayed=false;if(enteringVictory&&e.kind==='Мумия')window.EnemySound?.attack(e,hero)}}
+function victory(e){if(!e.dead){const enteringVictory=e.pose!=='victory';e.pose='victory';e.t=0;e.cycle=0;if(enteringVictory&&e.kind==='Страж')e.victoryVoicePlayed=false;if(enteringVictory&&e.kind==='Культист')e.victoryLaughPlayed=false;if(enteringVictory&&e.kind==='Мумия')window.EnemySound?.attack(e,hero)}}
 const meleeAttacks={punch:{range:50,frame:2},kick:{range:75,frame:2},whip:{range:140,frame:3}};
 function resolveMelee(){
  const attack=meleeAttacks[hero.pose];
@@ -127,7 +127,11 @@ function resolveMelee(){
  }
 }
 function update(dt){clock+=dt;hero.t+=dt;if(enabled&&!hero.dead){if(keys.size)interruptIdleAction();let moving=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));const crouching=keys.has('ArrowDown')&&hero.y===floor&&solid(hero.x)&&!hero.inPit&&['idle','walk','crouch','standUp'].includes(hero.pose);if(crouching)moving=0;if(moving){hero.dir=moving;hero.x+=moving*145*dt}hero.x=Math.max(22,Math.min(978,hero.x));hero.vy+=1050*dt;hero.y+=hero.vy*dt;if(hero.y>=floor&&solid(hero.x)&&!hero.inPit){hero.y=floor;hero.vy=0}if(hero.y>floor+5&&!solid(hero.x))hero.inPit=true;if(hero.inPit){if(hero.pose!=='fall'){hero.pose='fall';hero.t=0}if(hero.y>540){hero.dead=true;keys.clear();$('status').textContent='Герой упал в пропасть — нажмите «Герой» для возрождения'} }else if(['idle','walk','jump','crouch','standUp'].includes(hero.pose)){let next=hero.y<floor?'jump':crouching?'crouch':moving?'walk':hero.pose==='crouch'?'standUp':hero.pose==='standUp'&&hero.t<.5?'standUp':'idle';if(next!==hero.pose){const previous=hero.pose;const t=hero.t;hero.pose=next;hero.t=next==='standUp'&&previous==='crouch'?Math.max(0,.4-Math.min(.4,t)):next==='crouch'&&previous==='standUp'?Math.max(0,.4-Math.min(.4,t)):0;}}else{resolveMelee();if(hero.pose==='shoot'&&hero.t>=4/7&&!hero.fired){fire(hero,false);hero.fired=true}if(hero.t>=(hero.pose==='torch'?spriteManifest.animations.torch.frames.length/8:((spriteManifest.animations[hero.pose]?.frames.length||6)/(spriteManifest.animations[hero.pose]?.fps||7)))){hero.pose='idle';hero.t=0}}}
-for(const e of enemies){if(e.dead){const duration=enemyDeathDuration[e.pose]??.8;e.t=Math.min(duration,e.t+dt);if(isGuardPunchDeath(e)&&!e.punchFallPlayed&&guardPunchDeathFrame(e.t)>=4){e.punchFallPlayed=true;window.EnemySound?.punchFall(e,hero)}if(isGuardKickDeath(e)&&!e.kickFallPlayed&&guardKickDeathFrame(e.t)>=5){e.kickFallPlayed=true;window.EnemySound?.kickFall(e,hero)}if(isGuardWhipDeath(e)&&!e.whipFallPlayed&&guardWhipDeathFrame(e.t)>=4){e.whipFallPlayed=true;window.EnemySound?.whipFall(e,hero)}if(isGuardShotDeath(e)&&!e.shotFallPlayed&&guardShotDeathFrame(e.t)>=5){e.shotFallPlayed=true;window.EnemySound?.shotFall(e,hero)}if(e.t>=duration)e.lifeState='dead';continue;}e.t+=dt;if(e.pose==='victory'){if(e.kind==='Страж'&&!e.victoryVoicePlayed&&guardVictoryFrame(e.t)>=3){e.victoryVoicePlayed=true;window.EnemySound?.victory(e,hero)}if(e.t>1.5){e.pose='walk';e.t=0}continue}e.cycle+=dt;if(e.pose==='attack'){if((e.kind==='Страж'?e.t>=guardAttackAccent:e.t>.55)&&!e.fired){window.EnemySound?.attack(e,hero);if(['Лучник','Наёмник','Охранник'].includes(e.kind))fire(e,true,e.kind==='Лучник');e.fired=true}if(e.t>enemyAttackDuration){e.pose='walk';e.t=0;e.cycle=0}}else{e.x+=e.dir*(e.kind==='Крокодил'?85:65)*dt;if(e.x<610||e.x>960){e.x=Math.max(610,Math.min(960,e.x));e.dir*=-1}if(e.cycle>2.3){e.pose='attack';e.t=0;e.fired=false;if(e.kind==='Лучник'){window.EnemySound?.prepareAttack(e,hero)}}}if(enabled&&!hero.dead&&Math.abs(hero.x-e.x)<(e.kind==='Крокодил'?46:27)&&Math.abs(hero.y-e.y)<48){kill(hero,'contactDeath');victory(e)}}
+for(const e of enemies){if(e.dead){const duration=enemyDeathDuration[e.pose]??.8;e.t=Math.min(duration,e.t+dt);if(isCultistKickDeath(e)&&!e.kickLandingPlayed&&cultistKickDeathFrame(e.t)>=6){e.kickLandingPlayed=true;window.EnemySound?.kickFall(e,hero)}if(isCultistPunchDeath(e)&&!e.punchLandingPlayed&&cultistPunchDeathFrame(e.t)>=4){e.punchLandingPlayed=true;window.EnemySound?.punchFall(e,hero)}if(isGuardPunchDeath(e)&&!e.punchFallPlayed&&guardPunchDeathFrame(e.t)>=4){e.punchFallPlayed=true;window.EnemySound?.punchFall(e,hero)}if(isGuardKickDeath(e)&&!e.kickFallPlayed&&guardKickDeathFrame(e.t)>=5){e.kickFallPlayed=true;window.EnemySound?.kickFall(e,hero)}if(isCultistWhipDeath(e)&&!e.whipFallPlayed&&cultistWhipDeathFrame(e.t)>=4){e.whipFallPlayed=true;window.EnemySound?.whipFall(e,hero)}if(isGuardWhipDeath(e)&&!e.whipFallPlayed&&guardWhipDeathFrame(e.t)>=4){e.whipFallPlayed=true;window.EnemySound?.whipFall(e,hero)}if(isCultistShotDeath(e)){
+ if(!e.shotPainPlayed&&e.t>=.20){e.shotPainPlayed=true;window.EnemySound?.shotPain(e,hero)}
+ if(!e.shotFallPlayed&&cultistShotDeathFrame(e.t)>=4){e.shotFallPlayed=true;window.EnemySound?.shotFall(e,hero)}
+}
+if(isGuardShotDeath(e)&&!e.shotFallPlayed&&guardShotDeathFrame(e.t)>=5){e.shotFallPlayed=true;window.EnemySound?.shotFall(e,hero)}if(e.t>=duration)e.lifeState='dead';continue;}e.t+=dt;if(e.pose==='victory'){if(e.kind==='Страж'&&!e.victoryVoicePlayed&&guardVictoryFrame(e.t)>=3){e.victoryVoicePlayed=true;window.EnemySound?.victory(e,hero)}if(e.kind==='Культист'&&!e.victoryLaughPlayed&&cultistVictoryFrame(e.t)>=3){e.victoryLaughPlayed=true;window.EnemySound?.victory(e,hero)}if(e.t>1.5){e.pose='walk';e.t=0}continue}e.cycle+=dt;if(e.pose==='attack'){if((e.kind==='Страж'?e.t>=guardAttackAccent:e.kind==='\u041a\u0443\u043b\u044c\u0442\u0438\u0441\u0442'?cultistAttackFrame(e.t)>=3:e.t>.55)&&!e.fired){window.EnemySound?.attack(e,hero);if(['Лучник','Наёмник','Охранник'].includes(e.kind))fire(e,true,e.kind==='Лучник');e.fired=true}if(e.t>enemyAttackDuration){e.pose='walk';e.t=0;e.cycle=0}}else{e.x+=e.dir*(e.kind==='Крокодил'?85:65)*dt;if(e.x<610||e.x>960){e.x=Math.max(610,Math.min(960,e.x));e.dir*=-1}if(e.cycle>2.3){e.pose='attack';e.t=0;e.fired=false;if(e.kind==='Лучник'){window.EnemySound?.prepareAttack(e,hero)}}}if(enabled&&!hero.dead&&Math.abs(hero.x-e.x)<(e.kind==='Крокодил'?46:27)&&Math.abs(hero.y-e.y)<48){kill(hero,'contactDeath');victory(e)}}
 for(const s of shots){s.x+=s.v*dt;if(s.enemy){if(enabled&&!hero.dead&&Math.abs(s.x-hero.x)<18&&(hero.pose==='crouch'?s.y>=hero.y-30&&s.y<=hero.y:hero.pose==='standUp'?s.y>=hero.y-(30+35*Math.min(1,hero.t/.4))&&s.y<=hero.y:Math.abs(s.y-(hero.y-40))<25)){kill(hero,s.arrow?'arrowDeath':'bulletDeath');s.hit=true}}else for(const e of enemies){if(!e.dead&&Math.abs(s.x-e.x)<(e.kind==='Крокодил'?45:20)&&Math.abs(s.y-(e.y-(e.kind==='Крокодил'?18:40)))<(e.kind==='Крокодил'?30:24)){e.deathDirection=Math.sign(s.v);kill(e,'shotDeath');s.hit=true;break}}}shots=shots.filter(s=>!s.hit&&s.x>0&&s.x<1000);fx.forEach(f=>f.t+=dt);fx=fx.filter(f=>f.t<.28);
 if(enabled&&!hero.dead&&!hero.inPit&&hero.pose==='idle'&&hero.y===floor&&solid(hero.x)&&keys.size===0){hero.idleTime=(hero.idleTime||0)+dt;if(hero.idleTime>=2){const ready=idleActions.filter(name=>name==='torch'||sprites[name].every(img=>img.complete&&img.naturalWidth>0));const candidates=ready.filter(name=>name!==hero.lastIdleAction);const pool=candidates.length?candidates:ready;const next=pool[Math.floor(Math.random()*pool.length)];hero.pose=next;hero.lastIdleAction=next;hero.t=0;hero.fired=false;hero.idleTime=0;}}else hero.idleTime=0;
 }
@@ -239,7 +243,71 @@ function drawGuardSprite(e){
   g.restore();
  }
 }
-function draw(e,isHero){if(!isHero&&drawMummySprite(e))return;if(!isHero&&drawGuardSprite(e))return;if(isHero&&drawHeroSprite(e))return;if(isHero&&e.pose==='torch'&&drawHeroSprite({...e,pose:'idle'})){drawTorch(e);return;}g.save();g.translate(e.x,e.y);g.scale(e.dir,1);let t=e.t,p=e.pose,step=p==='walk'?Math.sin(clock*9)*13:0;let death=e.dead?Math.min(1,t/.8):0;if(e.dead&&p==='shotDeath'){
+const cultistWalkFrames=Array.from({length:8},(_,index)=>{const image=new Image();image.src='assets/enemies/cultist/walk/'+String(index+1).padStart(2,'0')+'.png';return image});
+function drawCultistWalk(e){if(e.kind!=='Культист'||e.dead||e.pose!=='walk')return false;const image=cultistWalkFrames[Math.floor(e.t*9)%cultistWalkFrames.length];if(!image?.complete||!image.naturalWidth)return false;g.save();try{g.translate(e.x,e.y);g.scale(e.dir,1);g.drawImage(image,-40,-80,80,80);return true}catch{return false}finally{g.restore()}}
+const cultistAttackFrames=Array.from({length:6},(_,index)=>{const image=new Image();image.src='assets/enemies/cultist/attack/'+String(index+1).padStart(2,'0')+'.png';return image});
+const cultistVictoryFrames=Array.from({length:6},(_,index)=>{const image=new Image();image.src='assets/enemies/cultist/victory/'+String(index+1).padStart(2,'0')+'.png';return image});
+const cultistPunchDeathFrames=Array.from({length:6},(_,index)=>{const image=new Image();image.src='assets/enemies/cultist/punchDeath/'+String(index+1).padStart(2,'0')+'.png';return image});
+function cultistPunchDeathFrame(time){return Math.min(cultistPunchDeathFrames.length-1,Math.floor(time/enemyDeathDuration.punchDeath*cultistPunchDeathFrames.length))}
+function isCultistPunchDeath(e){return e.kind==='Культист'&&e.dead&&e.pose==='punchDeath'}
+function cultistPunchDeathHorizontalShift(e,progress){const slide=1-Math.pow(1-progress,3),direction=e.deathDirection||e.dir;return Math.max(572,Math.min(915,e.x+direction*20*slide))-e.x}
+function drawCultistPunchDeath(e){if(!isCultistPunchDeath(e))return false;const image=cultistPunchDeathFrames[cultistPunchDeathFrame(e.t)];if(!image?.complete||image.naturalWidth!==1080||image.naturalHeight!==1024)return false;const scale=80/1024,progress=Math.min(1,e.t/enemyDeathDuration.punchDeath),shift=cultistPunchDeathHorizontalShift(e,progress);g.save();try{g.translate(e.x+shift,e.y);g.scale(e.dir,1);g.drawImage(image,-image.naturalWidth*scale/2,-80,image.naturalWidth*scale,80);return true}catch{return false}finally{g.restore()}}
+const cultistKickDeathFrames=Array.from({length:8},(_,index)=>{const image=new Image();image.src='assets/enemies/cultist/kickDeath/'+String(index+1).padStart(2,'0')+'.png';return image});
+function cultistKickDeathFrame(time){return Math.min(cultistKickDeathFrames.length-1,Math.floor(time/enemyDeathDuration.kickDeath*cultistKickDeathFrames.length))}
+function isCultistKickDeath(e){return e.kind==='Культист'&&e.dead&&e.pose==='kickDeath'}
+function drawCultistKickDeath(e){if(!isCultistKickDeath(e))return false;const image=cultistKickDeathFrames[cultistKickDeathFrame(e.t)];if(!image?.complete||image.naturalWidth!==1080||image.naturalHeight!==1024)return false;const progress=Math.min(1,e.t/enemyDeathDuration.kickDeath/.85),shift=kickDeathHorizontalShift(e,progress),scale=80/1024;g.save();try{g.translate(e.x+shift,e.y);g.scale(e.dir,1);g.drawImage(image,-image.naturalWidth*scale/2,-80,image.naturalWidth*scale,80);return true}catch{return false}finally{g.restore()}}
+function cultistVictoryFrame(time){return Math.min(cultistVictoryFrames.length-1,Math.floor(time/1.5*cultistVictoryFrames.length))}
+function drawCultistVictory(e){if(e.kind!=='Культист'||e.dead||e.pose!=='victory')return false;const image=cultistVictoryFrames[cultistVictoryFrame(e.t)];if(!image?.complete||image.naturalWidth!==1024||image.naturalHeight!==1152)return false;g.save();try{g.translate(e.x,e.y);g.scale(e.dir,1);g.drawImage(image,-40,-90,80,90);return true}catch{return false}finally{g.restore()}}
+function cultistAttackFrame(time){return Math.min(cultistAttackFrames.length-1,Math.floor(time/enemyAttackDuration*cultistAttackFrames.length))}
+function drawCultistAttack(e){if(e.kind!=='\u041a\u0443\u043b\u044c\u0442\u0438\u0441\u0442'||e.dead||e.pose!=='attack')return false;const image=cultistAttackFrames[cultistAttackFrame(e.t)];if(!image?.complete||!image.naturalWidth)return false;g.save();try{g.translate(e.x,e.y);g.scale(e.dir,1);g.drawImage(image,-40,-80,80,80);return true}catch{return false}finally{g.restore()}}
+const cultistWhipDeathFrames=Array.from({length:6},(_,index)=>{
+ const image=new Image();
+ image.src='assets/enemies/cultist/whipDeath/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+function isCultistWhipDeath(e){return e.kind==='Культист'&&e.dead&&e.pose==='whipDeath'}
+function cultistWhipDeathFrame(time){
+ const count=cultistWhipDeathFrames.length;
+ return Math.min(count-1,Math.floor(time/enemyDeathDuration.whipDeath*count));
+}
+function drawCultistWhipDeath(e){
+ if(!isCultistWhipDeath(e))return false;
+ const image=cultistWhipDeathFrames[cultistWhipDeathFrame(e.t)];
+ if(!image?.complete||image.naturalWidth!==2304||image.naturalHeight!==1280)return false;
+ const scale=80/1024;
+ const shift=whipDeathHorizontalShift(e,Math.min(1,e.t/enemyDeathDuration.whipDeath),85);
+ g.save();
+ try{
+  g.translate(e.x+shift,e.y);
+  g.scale(e.dir,1);
+  g.drawImage(image,-1152*scale,-1152*scale,2304*scale,1280*scale);
+  return true;
+ }catch{return false}finally{g.restore()}
+}
+const cultistShotDeathFrames=Array.from({length:6},(_,index)=>{
+ const image=new Image();
+ image.src='assets/enemies/cultist/shotDeath/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+function isCultistShotDeath(e){return e.kind==='Культист'&&e.dead&&e.pose==='shotDeath'}
+function cultistShotDeathFrame(time){
+ const count=cultistShotDeathFrames.length;
+ return Math.min(count-1,Math.floor(time/enemyDeathDuration.shotDeath*count));
+}
+function drawCultistShotDeath(e){
+ if(!isCultistShotDeath(e))return false;
+ const image=cultistShotDeathFrames[cultistShotDeathFrame(e.t)];
+ if(!image?.complete||image.naturalWidth!==2304||image.naturalHeight!==1280)return false;
+ const scale=80/1024;
+ g.save();
+ try{
+  g.translate(e.x,e.y);
+  g.scale(e.deathDirection ? -e.deathDirection : e.dir,1);
+  g.drawImage(image,-1152*scale,-1152*scale,2304*scale,1280*scale);
+  return true;
+ }catch{return false}finally{g.restore()}
+}
+function draw(e,isHero){if(!isHero&&drawCultistShotDeath(e))return;if(!isHero&&drawCultistWhipDeath(e))return;if(!isHero&&drawCultistKickDeath(e))return;if(!isHero&&drawCultistPunchDeath(e))return;if(!isHero&&drawCultistVictory(e))return;if(!isHero&&drawCultistAttack(e))return;if(!isHero&&drawCultistWalk(e))return;if(!isHero&&drawMummySprite(e))return;if(!isHero&&drawGuardSprite(e))return;if(isHero&&drawHeroSprite(e))return;if(isHero&&e.pose==='torch'&&drawHeroSprite({...e,pose:'idle'})){drawTorch(e);return;}g.save();g.translate(e.x,e.y);g.scale(e.dir,1);let t=e.t,p=e.pose,step=p==='walk'?Math.sin(clock*9)*13:0;let death=e.dead?Math.min(1,t/.8):0;if(e.dead&&p==='shotDeath'){
  const u=Math.min(1,t/.8);
  const fall=u*u*(3-2*u);
  if(e.kind==='Крокодил'){
