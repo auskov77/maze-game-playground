@@ -1,0 +1,3 @@
+- Impact: hero deathImpact (rock_fall_04), [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx). See ../../../audio/hero/CREDITS.md.
+- Armor: existing enemy armor cue. See ../../../audio/enemies/CREDITS.md.
+- [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Pitched-down impact and two pitched-down armor layers at 35 ms and 300 ms. Mixed to mono with fades and peak adjustment (0.86 s).

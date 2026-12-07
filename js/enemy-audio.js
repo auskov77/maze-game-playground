@@ -68,11 +68,12 @@ window.EnemySound=(()=>{
                 mummy?.78:.92,.85);
             return;
         }
-        if(e.kind==='Страж'||e.kind==='Культист'){
-            const guard=e.kind==='Страж';
-            const source=cue(e,hero,guard?'guardAttack':'cultistAttack',1,1,guard?1.2:1);
-            if(!source)cue(e,hero,'grunt',.884,1,.8);
-            if(guard)cue(e,hero,'swish',.35,.85,.48);
+        if(e.kind==='Страж'){
+            cue(e,hero,'guardIntimidation',1);
+            return;
+        }
+        if(e.kind==='Культист'){
+            if(!cue(e,hero,'cultistAttack',1,1,1))cue(e,hero,'grunt',.884,1,.8);
             return;
         }
         if(e.kind==='Наёмник'||e.kind==='Охранник'){
@@ -96,6 +97,12 @@ window.EnemySound=(()=>{
     }
     function death(e,hero){
         stop(e);
+        if(e.kind==='Страж'&&e.pose==='shotDeath'){
+            cue(e,hero,'guardShotArmor',1);
+            cue(e,hero,'guardShotPain',.85);
+            return;
+        }
+        if(e.kind==='Страж'&&(e.pose==='punchDeath'||e.pose==='kickDeath'||e.pose==='whipDeath'))return;
         const sound = {'Мумия':'mummyDeath','Скелет':'skeletonDeath','Страж':'guardDeath'}[e.kind];
         if(sound && cue(e,hero,sound,1,1,1.5))return;
         const p=profiles[e.kind];
@@ -119,5 +126,20 @@ window.EnemySound=(()=>{
             state.x=e.x;
         }
     }
-    return Object.freeze({update,attack,prepareAttack,death,reset,stop});
+    function victory(e,hero){
+        if(e.kind==='Страж'&&!e.dead)cue(e,hero,'guardVictory',1);
+    }
+    function punchFall(e,hero){
+        if(e.kind==='Страж'&&e.dead&&e.pose==='punchDeath')cue(e,hero,'guardPunchFall',1);
+    }
+    function kickFall(e,hero){
+        if(e.kind==='Страж'&&e.dead&&e.pose==='kickDeath')cue(e,hero,'guardKickFall',1);
+    }
+    function whipFall(e,hero){
+        if(e.kind==='Страж'&&e.dead&&e.pose==='whipDeath')cue(e,hero,'guardWhipFall',1);
+    }
+    function shotFall(e,hero){
+        if(e.kind==='Страж'&&e.dead&&e.pose==='shotDeath')cue(e,hero,'guardShotFloor',1);
+    }
+    return Object.freeze({update,attack,victory,punchFall,kickFall,whipFall,shotFall,prepareAttack,death,reset,stop});
 })();

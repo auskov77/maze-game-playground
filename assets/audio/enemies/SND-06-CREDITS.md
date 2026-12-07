@@ -10,6 +10,13 @@
   License: CC BY 4.0.
   https://creativecommons.org/licenses/by/4.0/
 
+- guardVictory: "Male Attack Grunt 4.wav" by F.M.Audio.
+  Source: https://freesound.org/people/F.M.Audio/sounds/695381/
+  License: CC BY 4.0.
+  https://creativecommons.org/licenses/by/4.0/
+  The WAV is copied unchanged from the processed SND-06 cultistAttack
+  recording. The SND-06 processing is described below.
+
 - Guard weapon swing reuses the existing swish effect.
   See CREDITS.md.
 

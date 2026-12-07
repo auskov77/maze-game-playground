@@ -6,6 +6,7 @@ window.GameAudio = (() => {
     function applyVolume() {
         if (master) master.gain.setTargetAtTime(muted ? 0 : volume, context.currentTime, 0.015);
     }
+    let guardIntimidationReady, guardVictoryReady, guardPunchFallReady, guardKickFallReady, guardWhipFallReady, guardShotArmorReady, guardShotPainReady, guardShotFloorReady;
     async function unlock() {
         try {
             if (!context) {
@@ -29,6 +30,22 @@ window.GameAudio = (() => {
             if (context.state !== 'running') await context.resume();
             prepareRecorded();
             prepareEnemies();
+            guardIntimidationReady ??= load('enemy:guardIntimidation','assets/enemies/guard/attack/guard-shout.wav')
+                .then(loaded=>{if(!loaded)guardIntimidationReady=undefined;});
+            guardVictoryReady ??= load('enemy:guardVictory','assets/enemies/guard/victory/guard-victory-voice.wav')
+                .then(loaded=>{if(!loaded)guardVictoryReady=undefined;});
+            guardPunchFallReady ??= load('enemy:guardPunchFall','assets/enemies/guard/punchDeath/guard-punch-death.wav')
+                .then(loaded=>{if(!loaded)guardPunchFallReady=undefined;});
+            guardKickFallReady ??= load('enemy:guardKickFall','assets/enemies/guard/kickDeath/guard-kick-death.wav')
+                .then(loaded=>{if(!loaded)guardKickFallReady=undefined;});
+            guardWhipFallReady ??= load('enemy:guardWhipFall','assets/enemies/guard/whipDeath/guard-whip-death.wav')
+                .then(loaded=>{if(!loaded)guardWhipFallReady=undefined;});
+            guardShotArmorReady ??= load('enemy:guardShotArmor','assets/enemies/guard/shotDeath/guard-shot-armor.wav')
+                .then(loaded=>{if(!loaded)guardShotArmorReady=undefined;});
+            guardShotPainReady ??= load('enemy:guardShotPain','assets/enemies/guard/shotDeath/guard-shot-pain.wav')
+                .then(loaded=>{if(!loaded)guardShotPainReady=undefined;});
+            guardShotFloorReady ??= load('enemy:guardShotFloor','assets/enemies/guard/shotDeath/guard-shot-floor.wav')
+                .then(loaded=>{if(!loaded)guardShotFloorReady=undefined;});
             return context.state === 'running';
         } catch (_) { return false; }
     }

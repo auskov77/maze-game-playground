@@ -1,0 +1,3 @@
+- Impact: hero deathImpact (rock_fall_04), [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx). See ../../../audio/hero/CREDITS.md.
+- Rattle: existing enemy armor cue, layered at 28 ms and 126 ms. See ../../../audio/enemies/CREDITS.md.
+- [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Mixed to mono (0.40 s) with pitch changes on the armor layers, fades and peak adjustment. No whip crack in the mix.

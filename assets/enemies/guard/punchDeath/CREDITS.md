@@ -1,0 +1,3 @@
+- Impact: hero deathImpact (rock_fall_04), [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx). See ../../../audio/hero/CREDITS.md.
+- Armor: existing enemy armor cue, reused from the CC0 enemy recordings. See ../../../audio/enemies/CREDITS.md.
+- [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Mixed to mono with gain and fades, armor starts 65 ms after impact.
