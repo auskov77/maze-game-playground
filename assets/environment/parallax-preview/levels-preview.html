@@ -1,0 +1,688 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Побег из лабиринта — полигон</title><style>
+*{box-sizing:border-box}body{margin:0;background:#211710;color:#ffe5ad;font:16px Georgia,serif;text-align:center}main{max-width:1100px;margin:auto;padding:12px}h1{margin:8px}button{background:#74331e;color:#ffe5ad;border:2px solid #c7964d;border-radius:6px;padding:9px;cursor:pointer;font:inherit;touch-action:none}button.active{background:#b17a36;color:#211710}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px}canvas{width:100%;background:#172b2e;border:3px solid #b17a36;display:block}p{margin:8px}#level-switcher button.selected{background:#d2a653;color:#211710}#sandbox-hud{font-weight:bold;color:#ffe5ad}#sandbox-credit{font-size:13px;color:#c9b58d}
+</style><main><h1>Пещерные уровни — песочница</h1><nav id="level-switcher" aria-label="Выбор уровня"></nav><p id="level-hint">Стрелки — движение; ↑ или Space — прыжок; Z — выстрел; X/C/B — атака. На земле можно присесть ↓.</p><nav id="controls"></nav><canvas id="field" width="1000" height="420"></canvas><p id="status" role="status"></p><p id="sandbox-hud" aria-live="polite"></p><p id="sandbox-credit">Сбор: монета — CC0-запись armor, ключ — CC0-запись bones (/assets/audio/enemies/CREDITS.md).</p><nav id="actors"></nav></main><script src="/assets/audio/hero/recordings.js"></script><script src="/assets/audio/enemies/recordings.js"></script><script src="/js/audio.js"></script><script src="/js/hero-audio.js"></script><script src="/js/enemy-audio.js"></script><script>
+const $=id=>document.getElementById(id),g=$('field').getContext('2d'),keys=new Set(),floor=350,pitLeft=440,pitRight=560;
+const sandboxWorldWidth=2172;
+const segmentsFromGaps=gaps=>{const result=[];let left=0;for(const [gapLeft,gapRight] of gaps){if(gapLeft>left)result.push([left,gapLeft]);left=gapRight}if(left<sandboxWorldWidth)result.push([left,sandboxWorldWidth]);return result};
+const sandboxLevels={
+ easy:{title:'Простой',foreground:'front-easy',gaps:[[640,730],[1390,1480]],platforms:[{left:250,right:390,top:250},{left:420,right:560,top:205},{left:870,right:1010,top:255},{left:1040,right:1180,top:215},{left:1650,right:1790,top:245}],enemies:[{kind:'Мумия',x:850,left:785,right:920},{kind:'Крокодил',x:1535,left:1500,right:1670}],items:[{kind:'coin',x:180,surface:350},{kind:'coin',x:520,surface:205},{kind:'coin',x:980,surface:255},{kind:'coin',x:1260,surface:350},{kind:'coin',x:1740,surface:245},{kind:'key',x:1110,surface:215},{kind:'coin',x:2020,surface:350}],gaps:[[640,730],[1390,1480]]},
+ medium:{title:'Средний',foreground:'front-medium',gaps:[[520,630],[1020,1140],[1580,1700]],platforms:[{left:230,right:360,top:240},{left:390,right:520,top:195},{left:760,right:890,top:245},{left:920,right:1050,top:195},{left:1240,right:1370,top:245},{left:1400,right:1530,top:200},{left:1810,right:1940,top:240}],enemies:[{kind:'Страж',x:760,left:700,right:880},{kind:'Культист',x:1770,left:1720,right:1900}],items:[{kind:'coin',x:160,surface:350},{kind:'coin',x:455,surface:195},{kind:'coin',x:830,surface:245},{kind:'coin',x:980,surface:195},{kind:'coin',x:1320,surface:245},{kind:'coin',x:1760,surface:350},{kind:'key',x:1460,surface:200},{kind:'coin',x:2050,surface:350}]},
+ hard:{title:'Сложный',foreground:'front-hard',gaps:[[470,590],[900,1020],[1360,1480],[1820,1940]],platforms:[{left:210,right:330,top:240},{left:360,right:480,top:190},{left:660,right:780,top:240},{left:810,right:930,top:190},{left:1080,right:1200,top:240},{left:1230,right:1350,top:190},{left:1540,right:1660,top:240},{left:1690,right:1810,top:190},{left:1980,right:2110,top:240}],enemies:[{kind:'Наёмник',x:790,left:700,right:880},{kind:'Лучник',x:1730,left:1660,right:1800}],items:[{kind:'coin',x:140,surface:350},{kind:'coin',x:420,surface:190},{kind:'coin',x:720,surface:240},{kind:'coin',x:870,surface:190},{kind:'coin',x:1140,surface:240},{kind:'coin',x:1290,surface:190},{kind:'coin',x:1600,surface:240},{kind:'key',x:1745,surface:190},{kind:'coin',x:2040,surface:240}]}
+};
+for(const level of Object.values(sandboxLevels))level.groundSegments=segmentsFromGaps(level.gaps);
+let activeSandboxLevel=null,sandboxCameraX=0,sandboxItems=[],sandboxCoinCount=0,sandboxKeyCollected=false;
+const solid=x=>activeSandboxLevel?activeSandboxLevel.groundSegments.some(([left,right])=>x>=left&&x<=right):x<=pitLeft||x>=pitRight;
+const torchFrames=[...Array.from({length:4},(_,i)=>({stage:'draw',p:i/3})),...Array.from({length:4},(_,i)=>({stage:'light',p:i/3})),...Array.from({length:4},(_,i)=>({stage:'raise',p:i/3})),...Array.from({length:28},(_,i)=>({stage:'hold',p:i/27})),...Array.from({length:4},(_,i)=>({stage:'out',p:i/3})),...Array.from({length:5},(_,i)=>({stage:'throw',p:i/4}))];
+const torchFPS=8;
+const spriteManifest={"size":[256,144],"anchor":[80,128],"animations":{"walk":{"frames":["walk/01.png","walk/02.png","walk/03.png","walk/04.png","walk/05.png","walk/06.png","walk/07.png","walk/08.png"],"fps":10,"loop":true},"jump":{"frames":["jump/01.png","jump/02.png","jump/03.png","jump/04.png","jump/05.png"],"fps":7,"loop":false},"fall":{"frames":["fall/01.png","fall/02.png","fall/03.png","fall/04.png"],"fps":7,"loop":true},"whip":{"frames":["whip/01.png","whip/02.png","whip/03.png","whip/04.png","whip/05.png","whip/06.png"],"fps":7,"loop":false},"shoot":{"frames":["shoot/01.png","shoot/02.png","shoot/03.png","shoot/04.png","shoot/05.png","shoot/06.png","shoot/07.png","shoot/08.png"],"fps":7,"loop":false},"punch":{"frames":["punch/01.png","punch/02.png","punch/03.png","punch/04.png","punch/05.png"],"fps":7,"loop":false},"kick":{"frames":["kick/01.png","kick/02.png","kick/03.png","kick/04.png","kick/05.png"],"fps":7,"loop":false},"contactDeath":{"frames":["contactDeath/01.png","contactDeath/02.png","contactDeath/03.png","contactDeath/04.png","contactDeath/05.png"],"fps":7,"loop":false},"bulletDeath":{"frames":["bulletDeath/01.png","bulletDeath/02.png","bulletDeath/03.png","bulletDeath/04.png","bulletDeath/05.png","bulletDeath/06.png"],"fps":7,"loop":false},"torch":{"frames":["torch/01.png","torch/02.png","torch/03.png","torch/04.png","torch/05.png","torch/06.png","torch/07.png","torch/08.png","torch/09.png","torch/10.png","torch/11.png","torch/12.png","torch/13.png","torch/14.png","torch/15.png","torch/16.png","torch/13.png","torch/14.png","torch/15.png","torch/16.png","torch/13.png","torch/14.png","torch/15.png","torch/16.png","torch/13.png","torch/14.png","torch/15.png","torch/16.png","torch/13.png","torch/14.png","torch/15.png","torch/16.png","torch/13.png","torch/14.png","torch/15.png","torch/16.png","torch/13.png","torch/14.png","torch/15.png","torch/16.png","torch/17.png","torch/18.png","torch/19.png","torch/20.png","torch/21.png","torch/22.png","torch/23.png","torch/24.png"],"fps":8,"loop":false}}};
+spriteManifest.animations.crouch={frames:Array.from({length:10},(_,i)=>'crouch/'+String(i+1).padStart(2,'0')+'.png'),fps:10,loop:false};
+// Idle sequences: total duration 2 seconds for compass and drink.
+const idleFramePaths=(name,indices)=>indices.map(i=>name+'/'+String(i).padStart(2,'0')+'.png');
+const compassSequence=[1,2,3,4,5,5,5,5,6,6,7,7,7,8,9,10];
+spriteManifest.animations.idleCompass={frames:idleFramePaths('idleCompass',compassSequence),fps:8,loop:false};
+// All 24 torch poses at 8 fps = 3 seconds.
+const torchSequence=Array.from({length:24},(_,i)=>i+1);
+spriteManifest.animations.torch.frames=idleFramePaths('torch',torchSequence);
+const drinkSequence=[1,2,3,4,5,...Array(7).fill(6),7,8,9,10];
+spriteManifest.animations.idleDrink={frames:idleFramePaths('idleDrink',drinkSequence),fps:8,loop:false};
+const hatSequence=[1,2,3,4,5,5,5,6,6,6,7,7,8,9,9,10];
+spriteManifest.animations.idleHat={frames:idleFramePaths('idleHat',hatSequence),fps:8,loop:false};
+const sprites={};
+const sandboxImage=src=>{const img=new Image();img.src=src;return img};
+const sandboxAssets={
+ back:sandboxImage('/assets/environment/parallax-preview/back-panorama-clean.png'),
+ middle:sandboxImage('/assets/environment/parallax-preview/mid-arches.png'),
+ platformLeft:sandboxImage('/assets/environment/platform-left.png'),
+ platformRight:sandboxImage('/assets/environment/platform-right.png'),
+ fronts:{easy:sandboxImage('/assets/environment/level-sandbox/front-easy.png'),medium:sandboxImage('/assets/environment/level-sandbox/front-medium.png'),hard:sandboxImage('/assets/environment/level-sandbox/front-hard.png')},
+ waterfall:Array.from({length:8},(_,i)=>sandboxImage('/assets/environment/parallax-preview/waterfall/'+String(i+1).padStart(2,'0')+'.png')),
+ coins:Array.from({length:8},(_,i)=>sandboxImage('/assets/environment/level-items/coin/'+String(i+1).padStart(2,'0')+'.png')),
+ key:sandboxImage('/assets/environment/level-items/key/key.png')
+};
+for(const [name,a] of Object.entries(spriteManifest.animations)){
+ sprites[name]=a.frames.map(path=>{const img=new Image();img.src='/assets/hero/'+path;return img});
+}
+const mummyResources={manifest:null,images:new Map(),failed:new Set(),promise:null};
+function loadMummyResources(){
+ if(mummyResources.promise)return mummyResources.promise;
+ mummyResources.promise=fetch('/assets/enemies/mummy/manifest.json').then(response=>{
+  if(!response.ok)throw new Error('Mummy manifest HTTP '+response.status);
+  return response.json();
+ }).then(manifest=>{
+  const names=['idle','walk','attack','punchDeath','kickDeath','whipDeath','shotDeath','victory'];
+  if(manifest.id!=='mummy'||manifest.width!==512||manifest.height!==512||names.some(name=>!Array.isArray(manifest.animations?.[name]?.frames)||!manifest.animations[name].frames.length))throw new Error('Invalid mummy manifest');
+  mummyResources.manifest=manifest;
+  return Promise.all(names.flatMap(name=>manifest.animations[name].frames.map(frame=>new Promise(resolve=>{
+   const key=name+'/'+frame;
+   if(mummyResources.images.has(key)||mummyResources.failed.has(key)){resolve();return}
+   const image=new Image();
+   image.onload=()=>{mummyResources.images.set(key,image);resolve()};
+   image.onerror=()=>{mummyResources.failed.add(key);resolve()};
+   image.src='/assets/enemies/mummy/'+frame;
+  }))));
+ }).catch(error=>{mummyResources.failed.add('manifest');console.warn('Mummy sprite fallback enabled',error);return null});
+ return mummyResources.promise;
+}
+loadMummyResources();
+window.MummyResources=mummyResources;
+function drawMummySprite(e){
+ if(e.kind!=='Мумия')return false;
+ const animation=mummyResources.manifest?.animations?.[e.pose];
+ if(!animation)return false;
+ const {frames,fps,loop}=animation;
+ const last=frames.length-1;
+ const deathDuration=e.dead?enemyDeathDuration[e.pose]:undefined;
+ // Fit the death sprites into the existing combat timeline.
+ const framePosition=deathDuration?e.t/deathDuration*frames.length:e.t*fps;
+ const frameIndex=Math.max(0,Math.floor(framePosition));
+ const index=e.pose==='idle'?0:loop?frameIndex%frames.length:Math.min(frameIndex,last);
+ const image=mummyResources.images.get(e.pose+'/'+frames[index]);
+ if(!image?.complete||!image.naturalWidth)return false;
+ const scale=0.20,width=512*scale,height=512*scale;
+ const anchorX=256,anchorY=472;
+ g.save();
+ try{
+  g.translate(e.x,e.y);
+  g.scale(e.dir||1,1);
+  g.imageSmoothingEnabled=false;
+  g.drawImage(image,-anchorX*scale,-anchorY*scale,width,height);
+ }catch(error){mummyResources.failed.add('draw');return false}
+ finally{g.restore()}
+ return true;
+}
+function drawHeroSprite(e){
+ const name=e.pose==='standUp'?'crouch':e.pose==='arrowDeath'?'bulletDeath':e.pose==='idle'?'walk':e.pose;
+ const a=spriteManifest.animations[name];if(!a)return false;
+ const i=e.pose==='standUp'?Math.min(9,5+Math.floor(e.t*10)):e.pose==='crouch'?Math.min(4,Math.floor(e.t*10)):e.pose==='idle'?0:a.loop?Math.floor(e.t*a.fps)%a.frames.length:Math.min(a.frames.length-1,Math.floor(e.t*a.fps));
+ let img=sprites[name][i];let fallback=false;if(!img.complete||!img.naturalWidth){if(!['crouch','standUp'].includes(e.pose))return false;img=sprites.shoot[0];if(!img.complete||!img.naturalWidth)return false;fallback=true;}
+ // Visual ground contact only: the platform artwork has transparent top padding.
+  const grounded=!e.inPit&&(e.onGround??(e.y===floor&&solid(e.x)));
+ const footOffset=grounded?(e.x<=pitLeft?3:2):0;
+ if(grounded){
+  g.save();
+  g.fillStyle='rgba(18,12,8,0.48)';
+  g.beginPath();g.ellipse(e.x,e.y+footOffset,15,2.5,0,0,Math.PI*2);g.fill();
+  g.restore();
+ }
+ g.save();g.translate(e.x,e.y+footOffset);g.scale(e.dir,1);g.imageSmoothingEnabled=false;
+ g.filter='brightness(127%) contrast(127%) drop-shadow(0px 0px 2px #ffe4b1) drop-shadow(2px 3px 2px rgba(21,16,11,0.65))';
+ if(fallback)g.scale(1,.55);g.drawImage(img,-80*.8,-128*.8,256*.8,144*.8);g.restore();return true;
+}
+function drawTorch(e){const f=torchFrames[Math.min(torchFrames.length-1,Math.floor(e.t*torchFPS))];if(!f)return;g.save();g.translate(e.x,e.y);g.scale(e.dir,1);let x=18,y=-48,angle=0,flame=0;if(f.stage==='draw'){x=-12+30*f.p;y=-32-16*f.p;angle=-1+f.p}if(f.stage==='light')flame=f.p;if(f.stage==='raise'){x=18-2*f.p;y=-48-40*f.p;flame=1}if(f.stage==='hold'||f.stage==='out'){x=16;y=-88;flame=f.stage==='hold'?1:1-f.p}if(f.stage==='throw'){x=16+85*f.p;y=-88+95*f.p*f.p;angle=f.p*5}if(f.stage!=='throw'||f.p<.25)line(7,-55,x,y,'#86512c',8);g.translate(x,y);g.rotate(angle);line(0,8,0,-20,'#8c542b',5);line(0,-15,0,-23,'#4a3022',9);if(flame>0){const glow=g.createRadialGradient(0,-27,2,0,-27,70*flame+3);glow.addColorStop(0,'rgba(255,174,50,.35)');glow.addColorStop(1,'rgba(255,174,50,0)');g.fillStyle=glow;g.fillRect(-80,-107,160,160);g.fillStyle='#ff8c20';g.beginPath();g.ellipse(0,-25-7*flame,5*flame+1,(12+Math.sin(e.t*28)*3)*flame,0,0,Math.PI*2);g.fill();g.fillStyle='#fff0a0';g.beginPath();g.ellipse(0,-26,3*flame,7*flame,0,0,Math.PI*2);g.fill()}g.restore()}
+
+const types=['Мумия','Скелет','Страж','Культист','Наёмник','Крокодил','Лучник','Охранник'];
+let hero,enemies,shots,fx,last=0,clock=0,enabled=true;
+function reset(){window.EnemySound?.reset();window.HeroSound?.reset();keys.clear();hero={x:100,y:floor,groundY:floor,onGround:true,vy:0,dir:1,pose:'idle',t:0,dead:false};enemies=[];shots=[];fx=[];enabled=true;refresh();$('status').textContent='Герой готов'}
+function refresh(){document.querySelectorAll('[data-enemy]').forEach(b=>b.classList.toggle('active',enemies.some(e=>e.kind===b.dataset.enemy&&!e.dead)))}
+function spawn(kind){let e=enemies.find(e=>e.kind===kind&&!e.dead);if(e){window.EnemySound?.stop(e);enemies=enemies.filter(x=>x!==e)}else{enemies.push({kind,x:680+Math.random()*180,y:floor,dir:-1,t:0,pose:'walk',dead:false,lifeState:'alive',cycle:0})}refresh()}
+const idleActions=['torch','idleCompass','idleDrink','idleHat'];
+function interruptIdleAction(){if(idleActions.includes(hero.pose)){window.HeroSound?.stopIdle();hero.pose='idle';hero.t=0;hero.fired=false;}hero.idleTime=0;}
+function action(p){if(!enabled||hero.dead)return;interruptIdleAction();if(hero.pose==='standUp'||(hero.pose==='crouch'&&!keys.has('ArrowDown'))){hero.pose='idle';hero.t=0;}if(hero.pose!=='idle'&&hero.pose!=='walk')return;if(p==='jump'){if(hero.onGround||hero.y===floor&&solid(hero.x)){hero.vy=-650;hero.onGround=false;hero.pose='jump';hero.t=0}return}hero.pose=p;hero.t=0;hero.fired=false}
+function fire(e,enemy,arrow=false){
+ if(!enemy)window.HeroSound?.cue('shot');
+ const direction=e.dir||1;
+ const enemySprite=enemy?preparedEnemySprites.get(e.kind):null;
+ // These local points are the visible muzzle / bow release point in the approved firing poses.
+ const muzzle=enemySprite?.folder==='mercenary'?{x:26,y:-68}:arrow?{x:15,y:-56}:enemy?{x:27,y:-43}:{x:7,y:-37};
+ const x=e.x+direction*muzzle.x,y=e.y+muzzle.y;
+ shots.push({x,y,v:direction*(arrow?390:760),enemy,arrow,shooter:enemy?e:null,visualStepLength:0});
+ fx.push({x,y,t:0,arrow});
+}
+const enemyDeathDuration={punchDeath:.8,kickDeath:1.2,whipDeath:1,shotDeath:.8};
+function kill(e,pose){if(e.dead)return;e.dead=true;e.pose=pose;e.t=0;fx.push({x:e.x,y:e.y-40,t:0});if(e===hero){keys.clear();$('status').textContent='Герой погиб — нажмите «Герой / возродить» для повторного появления'}else{window.EnemySound?.death(e,hero);e.lifeState='dying';e.fired=true;refresh()}}
+function victory(e,fromProjectile=false){if(!e.dead){const enteringVictory=e.pose!=='victory';e.pose='victory';e.t=0;e.cycle=0;if(enteringVictory&&e.kind==='Страж')e.victoryVoicePlayed=false;if(enteringVictory&&e.kind==='Культист')e.victoryLaughPlayed=false;if(enteringVictory&&preparedEnemySprites.has(e.kind)){e.preparedVictoryCuePlayed=false;e.victoryFromProjectile=fromProjectile;}if(enteringVictory&&e.kind==='Мумия')window.EnemySound?.attack(e,hero)}}
+const meleeAttacks={punch:{range:50,frame:2},kick:{range:75,frame:2},whip:{range:140,frame:3}};
+function resolveMelee(){
+ const attack=meleeAttacks[hero.pose];
+ if(!attack||hero.fired||hero.t<attack.frame/(spriteManifest.animations[hero.pose]?.fps||7))return;
+ hero.fired=true;
+ window.HeroSound?.cue(hero.pose);
+ for(const e of enemies){
+  const dx=(e.x-hero.x)*hero.dir;
+  if(e.dead||dx<=0||dx>attack.range||Math.abs(hero.y-e.y)>35)continue;
+  if(e.kind==='Крокодил'&&hero.pose!=='whip')break;
+  window.HeroSound?.cue(hero.pose==='kick'?'heavyHit':'hit');
+  if(hero.pose==='punch'){
+   e.deathDirection=hero.dir;
+   kill(e,'punchDeath');
+  }else if(hero.pose==='kick'){
+   e.deathDirection=hero.dir;
+   kill(e,'kickDeath');
+  }else if(hero.pose==='whip'){
+   e.deathDirection=hero.dir;
+   kill(e,'whipDeath');
+  }else kill(e,'death');
+  break;
+ }
+}
+function update(dt){clock+=dt;const previousY=hero.y;hero.t+=dt;if(enabled&&!hero.dead){if(keys.size)interruptIdleAction();let moving=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));const crouching=keys.has('ArrowDown')&&hero.onGround&&!hero.inPit&&['idle','walk','crouch','standUp'].includes(hero.pose);if(crouching)moving=0;if(moving){hero.dir=moving;hero.x+=moving*145*dt}hero.x=Math.max(22,Math.min(sandboxWorldWidth-22,hero.x));hero.vy+=1050*dt;hero.y+=hero.vy*dt;const upperLanding=hero.vy>=0?activeSandboxLevel?.platforms.find(p=>previousY<=p.top&&hero.y>=p.top&&hero.x>=p.left-12&&hero.x<=p.right+12):null;const landingY=upperLanding?.top??(solid(hero.x)?floor:null);if(hero.vy>=0&&landingY!==null&&hero.y>=landingY&&!hero.inPit){hero.y=landingY;hero.groundY=landingY;hero.onGround=true;hero.vy=0}else hero.onGround=false;if(hero.y>floor+5&&!solid(hero.x))hero.inPit=true;if(hero.inPit){if(hero.pose!=='fall'){hero.pose='fall';hero.t=0}if(hero.y>540){hero.dead=true;keys.clear();$('status').textContent='Герой упал в пропасть — нажмите «Герой» для возрождения'} }else if(['idle','walk','jump','crouch','standUp'].includes(hero.pose)){let next=!hero.onGround?'jump':crouching?'crouch':moving?'walk':hero.pose==='crouch'?'standUp':hero.pose==='standUp'&&hero.t<.5?'standUp':'idle';if(next!==hero.pose){const previous=hero.pose;const t=hero.t;hero.pose=next;hero.t=next==='standUp'&&previous==='crouch'?Math.max(0,.4-Math.min(.4,t)):next==='crouch'&&previous==='standUp'?Math.max(0,.4-Math.min(.4,t)):0;}}else{resolveMelee();if(hero.pose==='shoot'&&hero.t>=4/7&&!hero.fired){fire(hero,false);hero.fired=true}if(hero.t>=(hero.pose==='torch'?spriteManifest.animations.torch.frames.length/8:((spriteManifest.animations[hero.pose]?.frames.length||6)/(spriteManifest.animations[hero.pose]?.fps||7)))){hero.pose='idle';hero.t=0}}}
+for(const e of enemies){if(e.dead){const duration=enemyDeathDuration[e.pose]??.8;e.t=Math.min(duration,e.t+dt);if(isCultistKickDeath(e)&&!e.kickLandingPlayed&&cultistKickDeathFrame(e.t)>=6){e.kickLandingPlayed=true;window.EnemySound?.kickFall(e,hero)}if(isCultistPunchDeath(e)&&!e.punchLandingPlayed&&cultistPunchDeathFrame(e.t)>=4){e.punchLandingPlayed=true;window.EnemySound?.punchFall(e,hero)}if(isGuardPunchDeath(e)&&!e.punchFallPlayed&&guardPunchDeathFrame(e.t)>=4){e.punchFallPlayed=true;window.EnemySound?.punchFall(e,hero)}if(isGuardKickDeath(e)&&!e.kickFallPlayed&&guardKickDeathFrame(e.t)>=5){e.kickFallPlayed=true;window.EnemySound?.kickFall(e,hero)}if(isCultistWhipDeath(e)&&!e.whipFallPlayed&&cultistWhipDeathFrame(e.t)>=4){e.whipFallPlayed=true;window.EnemySound?.whipFall(e,hero)}if(isGuardWhipDeath(e)&&!e.whipFallPlayed&&guardWhipDeathFrame(e.t)>=4){e.whipFallPlayed=true;window.EnemySound?.whipFall(e,hero)}if(isCultistShotDeath(e)){
+ if(!e.shotPainPlayed&&e.t>=.20){e.shotPainPlayed=true;window.EnemySound?.shotPain(e,hero)}
+ if(!e.shotFallPlayed&&cultistShotDeathFrame(e.t)>=4){e.shotFallPlayed=true;window.EnemySound?.shotFall(e,hero)}
+}
+if(isGuardShotDeath(e)&&!e.shotFallPlayed&&guardShotDeathFrame(e.t)>=5){e.shotFallPlayed=true;window.EnemySound?.shotFall(e,hero)}if(e.t>=duration)e.lifeState='dead';continue;}e.t+=dt;if(e.pose==='victory'){if(preparedEnemySprites.has(e.kind)&&!e.preparedVictoryCuePlayed&&e.t>=preparedVictoryAccent){e.preparedVictoryCuePlayed=true;window.EnemySound?.victory(e,hero)}if(e.kind==='Страж'&&!e.victoryVoicePlayed&&guardVictoryFrame(e.t)>=3){e.victoryVoicePlayed=true;window.EnemySound?.victory(e,hero)}if(e.kind==='Культист'&&!e.victoryLaughPlayed&&cultistVictoryFrame(e.t)>=3){e.victoryLaughPlayed=true;window.EnemySound?.victory(e,hero)}if(e.t>1.5){e.pose='walk';e.t=0}continue}e.cycle+=dt;if(e.pose==='attack'){if((e.kind==='Страж'?e.t>=guardAttackAccent:e.kind==='\u041a\u0443\u043b\u044c\u0442\u0438\u0441\u0442'?cultistAttackFrame(e.t)>=3:e.t>enemyShotTime)&&!e.fired){window.EnemySound?.attack(e,hero);if(['Лучник','Наёмник','Охранник'].includes(e.kind))fire(e,true,e.kind==='Лучник');e.fired=true}if(e.t>enemyAttackDuration){e.pose='walk';e.t=0;e.cycle=0}}else{e.x+=e.dir*(e.kind==='Крокодил'?85:65)*dt;const patrolLeft=e.patrolLeft??610,patrolRight=e.patrolRight??960;if(e.x<patrolLeft||e.x>patrolRight){e.x=Math.max(patrolLeft,Math.min(patrolRight,e.x));e.dir*=-1}if(e.cycle>2.3){e.pose='attack';e.t=0;e.fired=false;if(e.kind==='Лучник'){window.EnemySound?.prepareAttack(e,hero)}}}if(enabled&&!hero.dead&&Math.abs(hero.x-e.x)<(e.kind==='Крокодил'?46:27)&&Math.abs(hero.y-e.y)<48){kill(hero,'contactDeath');victory(e)}}
+for(const s of shots){const previousX=s.x;s.x+=s.v*dt;s.visualStepLength=Math.abs(s.x-previousX);if(s.enemy){if(enabled&&!hero.dead&&Math.abs(s.x-hero.x)<18&&(hero.pose==='crouch'?s.y>=hero.y-30&&s.y<=hero.y:hero.pose==='standUp'?s.y>=hero.y-(30+35*Math.min(1,hero.t/.4))&&s.y<=hero.y:Math.abs(s.y-(hero.y-40))<25)){kill(hero,s.arrow?'arrowDeath':'bulletDeath');
+const shooter=s.shooter;
+if(hero.dead&&shooter&&!shooter.dead&&shooter.pose!=='victory'&&enemies.includes(shooter)&&preparedEnemySprites.get(shooter.kind)?.ranged){
+ victory(shooter,true);
+}
+s.hit=true}}else for(const e of enemies){if(!e.dead&&Math.abs(s.x-e.x)<(e.kind==='Крокодил'?45:20)&&Math.abs(s.y-(e.y-(e.kind==='Крокодил'?18:40)))<(e.kind==='Крокодил'?30:24)){e.deathDirection=Math.sign(s.v);kill(e,'shotDeath');s.hit=true;break}}}shots=shots.filter(s=>!s.hit&&s.x>0&&s.x<sandboxWorldWidth);fx.forEach(f=>f.t+=dt);fx=fx.filter(f=>f.t<.28);
+if(enabled&&!hero.dead&&!hero.inPit&&hero.pose==='idle'&&hero.onGround&&keys.size===0){hero.idleTime=(hero.idleTime||0)+dt;if(hero.idleTime>=2){const ready=idleActions.filter(name=>name==='torch'||sprites[name].every(img=>img.complete&&img.naturalWidth>0));const candidates=ready.filter(name=>name!==hero.lastIdleAction);const pool=candidates.length?candidates:ready;const next=pool[Math.floor(Math.random()*pool.length)];hero.pose=next;hero.lastIdleAction=next;hero.t=0;hero.fired=false;hero.idleTime=0;}}else hero.idleTime=0;if(activeSandboxLevel){sandboxCameraX=Math.max(0,Math.min(sandboxWorldWidth-1000,hero.x-500));collectSandboxItems()}
+}
+function line(x,y,a,b,color,w=5){g.strokeStyle=color;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()}
+function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
+// The sole rows come from the eight approved walk PNGs.
+const guardWalkSoles=[1496,1493,1494,1495,1487,1494,1494,1495];
+const guardWalkFrames=guardWalkSoles.map((_,index)=>{
+ const image=new Image();
+ image.src='/assets/enemies/guard/walk/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+const enemyAttackDuration=1.05,enemyShotTime=.55,guardAttackAccent=enemyAttackDuration/2;
+const guardAttackFrames=Array.from({length:6},(_,index)=>{
+ const image=new Image();
+ image.src='/assets/enemies/guard/attack/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+const guardVictoryFrames=Array.from({length:6},(_,index)=>{
+ const image=new Image();
+ image.src='/assets/enemies/guard/victory/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+function guardVictoryFrame(time){
+ return Math.min(guardVictoryFrames.length-1,Math.floor(time*5));
+}
+const guardPunchDeathFrames=Array.from({length:6},(_,index)=>{
+ const image=new Image();
+ image.src='/assets/enemies/guard/punchDeath/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+function isGuardPunchDeath(e){
+ return e.kind==='Страж'&&e.dead&&e.pose==='punchDeath';
+}
+function guardPunchDeathFrame(time){
+ const count=guardPunchDeathFrames.length;
+ return Math.min(count-1,Math.floor(time/enemyDeathDuration.punchDeath*count));
+}
+const guardKickDeathFrames=Array.from({length:8},(_,index)=>{
+ const image=new Image();
+ image.src='/assets/enemies/guard/kickDeath/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+// Vertical placement from the review sheet, applied once to the floor-aligned PNGs.
+const guardKickDeathLift=[0,10,20,25,17,0,0,0];
+function isGuardKickDeath(e){
+ return e.kind==='Страж'&&e.dead&&e.pose==='kickDeath';
+}
+function guardKickDeathFrame(time){
+ const count=guardKickDeathFrames.length;
+ return Math.min(count-1,Math.floor(time/enemyDeathDuration.kickDeath*count));
+}
+function kickDeathHorizontalShift(e,flight){
+ const slide=1-Math.pow(1-flight,2);
+ return Math.max(Math.min(e.x,645),Math.min(Math.max(e.x,915),e.x+e.deathDirection*65*slide))-e.x;
+}
+const guardWhipDeathFrames=Array.from({length:6},(_,index)=>{
+ const image=new Image();
+ image.src='/assets/enemies/guard/whipDeath/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+function isGuardWhipDeath(e){
+ return e.kind==='Страж'&&e.dead&&e.pose==='whipDeath';
+}
+function guardWhipDeathFrame(time){
+ const count=guardWhipDeathFrames.length;
+ return Math.min(count-1,Math.floor(time/enemyDeathDuration.whipDeath*count));
+}
+function whipDeathHorizontalShift(e,progress,margin){
+ const slide=1-Math.pow(1-progress,3);
+ return Math.max(Math.min(e.x,pitRight+margin),Math.min(Math.max(e.x,1000-margin),e.x+e.deathDirection*35*slide))-e.x;
+}
+const guardShotDeathFrames=Array.from({length:6},(_,index)=>{
+ const image=new Image();
+ image.src='/assets/enemies/guard/shotDeath/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+function isGuardShotDeath(e){
+ return e.kind==='Страж'&&e.dead&&e.pose==='shotDeath';
+}
+function guardShotDeathFrame(time){
+ const count=guardShotDeathFrames.length;
+ return Math.min(count-1,Math.floor(time/enemyDeathDuration.shotDeath*count));
+}
+function drawGuardSprite(e){
+ if(e.kind!=='\u0421\u0442\u0440\u0430\u0436')return false;
+ const punchDeath=isGuardPunchDeath(e);
+ const kickDeath=isGuardKickDeath(e);
+ const whipDeath=isGuardWhipDeath(e);
+ const shotDeath=isGuardShotDeath(e);
+ if(!punchDeath&&!kickDeath&&!whipDeath&&!shotDeath&&(e.dead||(e.pose!=='walk'&&e.pose!=='attack'&&e.pose!=='victory')))return false;
+ const attacking=e.pose==='attack';
+ const celebrating=e.pose==='victory';
+ const index=shotDeath?guardShotDeathFrame(e.t):whipDeath?guardWhipDeathFrame(e.t):kickDeath?guardKickDeathFrame(e.t):punchDeath?guardPunchDeathFrame(e.t):celebrating?guardVictoryFrame(e.t):attacking?Math.min(5,Math.floor(e.t/enemyAttackDuration*6)):Math.floor(e.t*9)%guardWalkFrames.length;
+ const image=(shotDeath?guardShotDeathFrames:whipDeath?guardWhipDeathFrames:kickDeath?guardKickDeathFrames:punchDeath?guardPunchDeathFrames:celebrating?guardVictoryFrames:attacking?guardAttackFrames:guardWalkFrames)[index];
+ if(!image?.complete||!image.naturalWidth)return false;
+ const scale=80/1477;
+ g.save();
+ try{
+  const shift=whipDeath?whipDeathHorizontalShift(e,Math.min(1,e.t),85):kickDeath?kickDeathHorizontalShift(e,Math.min(1,e.t/enemyDeathDuration.kickDeath/.85)):0;
+  g.translate(e.x+shift,e.y-(kickDeath?guardKickDeathLift[index]:0));
+  g.scale((kickDeath||whipDeath||shotDeath)&&e.deathDirection?-e.deathDirection:e.dir,1);
+  const anchorY=(shotDeath||whipDeath||kickDeath||punchDeath||attacking||celebrating)?1492:guardWalkSoles[index];
+  g.drawImage(image,-image.naturalWidth/2*scale,-anchorY*scale,image.naturalWidth*scale,image.naturalHeight*scale);
+  return true;
+ }catch{
+  return false;
+ }finally{
+  g.restore();
+ }
+}
+const cultistWalkFrames=Array.from({length:8},(_,index)=>{const image=new Image();image.src='/assets/enemies/cultist/walk/'+String(index+1).padStart(2,'0')+'.png';return image});
+function drawCultistWalk(e){if(e.kind!=='Культист'||e.dead||e.pose!=='walk')return false;const image=cultistWalkFrames[Math.floor(e.t*9)%cultistWalkFrames.length];if(!image?.complete||!image.naturalWidth)return false;g.save();try{g.translate(e.x,e.y);g.scale(e.dir,1);g.drawImage(image,-40,-80,80,80);return true}catch{return false}finally{g.restore()}}
+const cultistAttackFrames=Array.from({length:6},(_,index)=>{const image=new Image();image.src='/assets/enemies/cultist/attack/'+String(index+1).padStart(2,'0')+'.png';return image});
+const cultistVictoryFrames=Array.from({length:6},(_,index)=>{const image=new Image();image.src='/assets/enemies/cultist/victory/'+String(index+1).padStart(2,'0')+'.png';return image});
+const cultistPunchDeathFrames=Array.from({length:6},(_,index)=>{const image=new Image();image.src='/assets/enemies/cultist/punchDeath/'+String(index+1).padStart(2,'0')+'.png';return image});
+function cultistPunchDeathFrame(time){return Math.min(cultistPunchDeathFrames.length-1,Math.floor(time/enemyDeathDuration.punchDeath*cultistPunchDeathFrames.length))}
+function isCultistPunchDeath(e){return e.kind==='Культист'&&e.dead&&e.pose==='punchDeath'}
+function cultistPunchDeathHorizontalShift(e,progress){const slide=1-Math.pow(1-progress,3),direction=e.deathDirection||e.dir;return Math.max(572,Math.min(915,e.x+direction*20*slide))-e.x}
+function drawCultistPunchDeath(e){if(!isCultistPunchDeath(e))return false;const image=cultistPunchDeathFrames[cultistPunchDeathFrame(e.t)];if(!image?.complete||image.naturalWidth!==1080||image.naturalHeight!==1024)return false;const scale=80/1024,progress=Math.min(1,e.t/enemyDeathDuration.punchDeath),shift=cultistPunchDeathHorizontalShift(e,progress);g.save();try{g.translate(e.x+shift,e.y);g.scale(e.dir,1);g.drawImage(image,-image.naturalWidth*scale/2,-80,image.naturalWidth*scale,80);return true}catch{return false}finally{g.restore()}}
+const cultistKickDeathFrames=Array.from({length:8},(_,index)=>{const image=new Image();image.src='/assets/enemies/cultist/kickDeath/'+String(index+1).padStart(2,'0')+'.png';return image});
+function cultistKickDeathFrame(time){return Math.min(cultistKickDeathFrames.length-1,Math.floor(time/enemyDeathDuration.kickDeath*cultistKickDeathFrames.length))}
+function isCultistKickDeath(e){return e.kind==='Культист'&&e.dead&&e.pose==='kickDeath'}
+function drawCultistKickDeath(e){if(!isCultistKickDeath(e))return false;const image=cultistKickDeathFrames[cultistKickDeathFrame(e.t)];if(!image?.complete||image.naturalWidth!==1080||image.naturalHeight!==1024)return false;const progress=Math.min(1,e.t/enemyDeathDuration.kickDeath/.85),shift=kickDeathHorizontalShift(e,progress),scale=80/1024;g.save();try{g.translate(e.x+shift,e.y);g.scale(e.dir,1);g.drawImage(image,-image.naturalWidth*scale/2,-80,image.naturalWidth*scale,80);return true}catch{return false}finally{g.restore()}}
+function cultistVictoryFrame(time){return Math.min(cultistVictoryFrames.length-1,Math.floor(time/1.5*cultistVictoryFrames.length))}
+function drawCultistVictory(e){if(e.kind!=='Культист'||e.dead||e.pose!=='victory')return false;const image=cultistVictoryFrames[cultistVictoryFrame(e.t)];if(!image?.complete||image.naturalWidth!==1024||image.naturalHeight!==1152)return false;g.save();try{g.translate(e.x,e.y);g.scale(e.dir,1);g.drawImage(image,-40,-90,80,90);return true}catch{return false}finally{g.restore()}}
+function cultistAttackFrame(time){return Math.min(cultistAttackFrames.length-1,Math.floor(time/enemyAttackDuration*cultistAttackFrames.length))}
+function drawCultistAttack(e){if(e.kind!=='\u041a\u0443\u043b\u044c\u0442\u0438\u0441\u0442'||e.dead||e.pose!=='attack')return false;const image=cultistAttackFrames[cultistAttackFrame(e.t)];if(!image?.complete||!image.naturalWidth)return false;g.save();try{g.translate(e.x,e.y);g.scale(e.dir,1);g.drawImage(image,-40,-80,80,80);return true}catch{return false}finally{g.restore()}}
+const cultistWhipDeathFrames=Array.from({length:6},(_,index)=>{
+ const image=new Image();
+ image.src='/assets/enemies/cultist/whipDeath/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+function isCultistWhipDeath(e){return e.kind==='Культист'&&e.dead&&e.pose==='whipDeath'}
+function cultistWhipDeathFrame(time){
+ const count=cultistWhipDeathFrames.length;
+ return Math.min(count-1,Math.floor(time/enemyDeathDuration.whipDeath*count));
+}
+function drawCultistWhipDeath(e){
+ if(!isCultistWhipDeath(e))return false;
+ const image=cultistWhipDeathFrames[cultistWhipDeathFrame(e.t)];
+ if(!image?.complete||image.naturalWidth!==2304||image.naturalHeight!==1280)return false;
+ const scale=80/1024;
+ const shift=whipDeathHorizontalShift(e,Math.min(1,e.t/enemyDeathDuration.whipDeath),85);
+ g.save();
+ try{
+  g.translate(e.x+shift,e.y);
+  g.scale(e.dir,1);
+  g.drawImage(image,-1152*scale,-1152*scale,2304*scale,1280*scale);
+  return true;
+ }catch{return false}finally{g.restore()}
+}
+const cultistShotDeathFrames=Array.from({length:6},(_,index)=>{
+ const image=new Image();
+ image.src='/assets/enemies/cultist/shotDeath/'+String(index+1).padStart(2,'0')+'.png';
+ return image;
+});
+function isCultistShotDeath(e){return e.kind==='Культист'&&e.dead&&e.pose==='shotDeath'}
+function cultistShotDeathFrame(time){
+ const count=cultistShotDeathFrames.length;
+ return Math.min(count-1,Math.floor(time/enemyDeathDuration.shotDeath*count));
+}
+function drawCultistShotDeath(e){
+ if(!isCultistShotDeath(e))return false;
+ const image=cultistShotDeathFrames[cultistShotDeathFrame(e.t)];
+ if(!image?.complete||image.naturalWidth!==2304||image.naturalHeight!==1280)return false;
+ const scale=80/1024;
+ g.save();
+ try{
+  g.translate(e.x,e.y);
+  g.scale(e.deathDirection ? -e.deathDirection : e.dir,1);
+  g.drawImage(image,-1152*scale,-1152*scale,2304*scale,1280*scale);
+  return true;
+ }catch{return false}finally{g.restore()}
+}
+const preparedEnemySprites = new Map([
+ ['\u041a\u0440\u043e\u043a\u043e\u0434\u0438\u043b', {folder:'crocodile', scale:124/970, walkFps:9, skip:['punchDeath','kickDeath']}],
+ ['\u041d\u0430\u0451\u043c\u043d\u0438\u043a', {folder:'mercenary', scale:78.4/690, walkFps:8, ranged:true, skip:[]}],
+ ['\u041b\u0443\u0447\u043d\u0438\u043a', {folder:'archer', scale:80/690, walkFps:8, ranged:true, skip:[]}]
+]);
+for(const sprite of preparedEnemySprites.values()){
+ sprite.frames=new Map();
+ const poses=['walk','attack','victory','punchDeath','kickDeath','whipDeath','shotDeath'];
+ if(sprite.ranged)poses.push('shoot');
+ for(const pose of poses){
+  if(sprite.skip.includes(pose))continue;
+  sprite.frames.set(pose,Array.from({length:4},(_,i)=>{
+   const image=new Image();
+   image.src='/assets/enemies/'+sprite.folder+'/'+pose+'/0'+(i+1)+'.png';
+   return image;
+  }));
+ }
+}
+const preparedVictoryAccent=.75;
+const rangedIntimidationStart=1.45, rangedIntimidationDuration=2.3-rangedIntimidationStart;
+function drawPreparedEnemySprite(e){
+ const sprite=preparedEnemySprites.get(e.kind);
+ if(!sprite)return false;
+ const shooting=sprite.ranged&&!e.dead&&e.pose==='attack';
+ const intimidating=sprite.ranged&&!e.dead&&e.pose==='walk'&&e.cycle>=rangedIntimidationStart;
+ const frames=sprite.frames.get(shooting?'shoot':intimidating?'attack':e.pose);
+ if(!frames)return false;
+ const duration=e.dead?enemyDeathDuration[e.pose]:e.pose==='attack'?enemyAttackDuration:e.pose==='victory'?1.5:0;
+ const progress=duration?Math.min(1,e.t/duration):0;
+ let index=duration?Math.min(frames.length-1,Math.floor(progress*frames.length)):Math.floor(e.t*sprite.walkFps)%frames.length;
+ if(intimidating)index=Math.min(3,Math.floor((e.cycle-rangedIntimidationStart)/rangedIntimidationDuration*4));
+ if(shooting)index=e.fired?(e.t<enemyShotTime+.18?2:3):(e.t<.23?0:1);
+ if(e.pose==='attack'&&sprite.folder==='crocodile'){
+  // Keep the open-jaw accent visible for most of the existing attack window.
+  index=progress<.15?0:progress<.30?1:progress<.85?2:3;
+ }
+ const image=frames[index];
+ if(!image?.complete||image.naturalWidth!==1152||image.naturalHeight!==896)return false;
+ let shift=0, direction=e.dir;
+ if(e.dead){
+  if(e.pose==='whipDeath')shift=whipDeathHorizontalShift(e,progress,sprite.folder==='crocodile'?75:85);
+  if(e.pose==='kickDeath')shift=kickDeathHorizontalShift(e,Math.min(1,progress/.85));
+  if(e.pose==='punchDeath'){
+   const slide=1-Math.pow(1-progress,3);
+   shift=Math.max(572,Math.min(915,e.x+e.deathDirection*20*slide))-e.x;
+  }
+  if(e.deathDirection)direction=-e.deathDirection;
+ }
+ const scale=sprite.scale;
+ g.save();
+ try{
+  g.translate(e.x+shift,e.y);
+  g.scale(direction,1);
+  g.drawImage(image,-576*scale,-832*scale,1152*scale,896*scale);
+  return true;
+ }catch{return false}finally{g.restore()}
+}
+function draw(e,isHero){if(!isHero&&drawPreparedEnemySprite(e))return;if(!isHero&&drawCultistShotDeath(e))return;if(!isHero&&drawCultistWhipDeath(e))return;if(!isHero&&drawCultistKickDeath(e))return;if(!isHero&&drawCultistPunchDeath(e))return;if(!isHero&&drawCultistVictory(e))return;if(!isHero&&drawCultistAttack(e))return;if(!isHero&&drawCultistWalk(e))return;if(!isHero&&drawMummySprite(e))return;if(!isHero&&drawGuardSprite(e))return;if(isHero&&drawHeroSprite(e))return;if(isHero&&e.pose==='torch'&&drawHeroSprite({...e,pose:'idle'})){drawTorch(e);return;}g.save();g.translate(e.x,e.y);g.scale(e.dir,1);let t=e.t,p=e.pose,step=p==='walk'?Math.sin(clock*9)*13:0;let death=e.dead?Math.min(1,t/.8):0;if(e.dead&&p==='shotDeath'){
+ const u=Math.min(1,t/.8);
+ const fall=u*u*(3-2*u);
+ if(e.kind==='Крокодил'){
+  g.translate(0,3*fall);
+  g.scale(1,1-.18*fall);
+ }else{
+  g.translate(0,-12*fall);
+  g.rotate(e.deathDirection*e.dir*Math.PI/2*fall);
+ }
+}else if(e.dead&&p==='whipDeath'){
+ const u=Math.min(1,t);
+ const margin=e.kind==='Крокодил'?75:85;
+ const shift=whipDeathHorizontalShift(e,u,margin);
+ const fall=u*u*(3-2*u);
+ const recoil=Math.sin(Math.PI*Math.min(1,u/.25))*(1-u);
+ g.translate(shift*e.dir,0);
+ if(e.kind==='Крокодил'){
+  g.translate(0,3*fall-5*recoil);
+  g.rotate(e.deathDirection*e.dir*.12*recoil);
+  g.scale(1,1-.18*fall);
+ }else{
+  g.translate(0,-12*fall);
+  g.rotate(e.deathDirection*e.dir*(Math.PI/2*fall+.22*recoil));
+ }
+}else if(e.dead&&p==='kickDeath'){
+ const u=Math.min(1,t/1.2);
+ const flight=Math.min(1,u/.85);
+ const shift=kickDeathHorizontalShift(e,flight);
+ const fall=flight*flight*(3-2*flight);
+ const lift=25*4*flight*(1-flight);
+ g.translate(shift*e.dir,-lift-12*fall);
+ g.rotate(e.deathDirection*e.dir*Math.PI/2*fall);
+}else if(e.dead&&p==='punchDeath'){
+ const u=Math.min(1,t/.8);
+ const slide=1-Math.pow(1-u,3);
+ const shift=Math.max(560+ (e.kind==='Крокодил'?70:12),Math.min(1000-(e.kind==='Крокодил'?75:85),e.x+e.deathDirection*20*slide))-e.x;
+ const fall=u*u*(3-2*u);
+ g.translate(shift*e.dir,0);
+ if(e.kind==='Крокодил'){
+  g.translate(0,3*fall);
+  g.scale(1,1-.18*fall);
+ }else{
+  g.translate(0,-12*fall);
+  g.rotate(e.deathDirection*e.dir*Math.PI/2*fall);
+ }
+}else if(e.dead){g.translate(0,-8*(1-death));g.rotate(-death*Math.PI/2);g.globalAlpha=1-Math.max(0,t-1.3)*.7;g.globalAlpha=Math.max(0,g.globalAlpha)}
+if(e.kind==='Крокодил'){rect(-40,-22,67,18,'#637637');rect(20,-24,28,10,'#88964c');g.fillStyle='#344322';g.beginPath();g.moveTo(-40,-20);g.lineTo(-70,-13+(e.dead?(p==='whipDeath'&&t<1?Math.sin(t*24)*6*(1-t):0):Math.sin(clock*7)*6));g.lineTo(-35,-5);g.fill();for(let i=0;i<5;i++)rect(-34+i*12,-27,7,7,'#9e9b52');for(let i of [-25,14])line(i,-10,i+step/2,-1,'#75863d',7);let open=p==='attack'||p==='victory';g.save();g.translate(23,-15);g.rotate(open?.45:0);rect(0,0,26,6,'#b5a16b');g.restore();rect(35,-23,3,3,'#ffe361');g.restore();return}
+let cloth=isHero?'#744324':({'Мумия':'#c4b38b','Скелет':'#e1d8b6','Страж':'#a56d32','Культист':'#68365e','Наёмник':'#526344','Лучник':'#a04930','Охранник':'#77734c'}[e.kind]||'#80552d');let skin=isHero?'#d8a06c':e.kind==='Скелет'?'#eee2c6':'#b99569';let leg=isHero?'#b79861':cloth;
+line(-5,-26,-7+step,-4,leg,9);line(5,-26,7-step,-4,leg,9);line(-7+step,-4,-1+step,-2,'#33251c',7);line(7-step,-4,13-step,-2,'#33251c',7);rect(-11,-53,22,29,cloth);rect(-11,-30,22,5,'#38291e');rect(-8,-69,16,16,skin);rect(3,-64,3,3,'#241b15');if(isHero||['Наёмник','Охранник'].includes(e.kind)){rect(-11,-73,21,8,'#674122');rect(-17,-66,34,4,'#422a1a')}else if(e.kind==='Культист'){rect(-12,-74,22,7,cloth);rect(-12,-67,5,16,cloth)}else if(e.kind==='Мумия'){for(let i=0;i<5;i++)rect(-10,-51+i*5,20,2,'#e2d4af')}else if(e.kind==='Страж'||e.kind==='Лучник'){rect(-10,-74,20,7,'#b58b43');rect(-3,-80,6,8,'#a63125')}
+let arm=step/2,ax=9+arm,ay=-29;if(p==='victory'||p==='attack'&&!['Лучник','Наёмник','Охранник'].includes(e.kind)){ax=19;ay=-76;line(-8,-48,-19,-73,cloth,7)}else line(-8,-48,-11-arm,-30,cloth,7);
+if(['shoot','punch','whip'].includes(p)||p==='attack'&&['Лучник','Наёмник','Охранник'].includes(e.kind)){let extended=t>.18&&t<.65;ax=extended?30:12;ay=extended?-48:-30}
+line(8,-48,ax,ay,cloth,8);rect(ax-3,ay-3,7,7,skin);
+if(isHero){rect(-17,-38,10,14,'#987044');rect(8,-29,7,13,'#39291d')}
+if(p==='shoot'||p==='attack'&&['Наёмник','Охранник'].includes(e.kind)){rect(ax,ay-5,15,5,'#c0b9a5');rect(ax,ay,5,6,'#553523')}
+if(p==='attack'&&e.kind==='Лучник'){g.strokeStyle='#d7ad62';g.lineWidth=3;g.beginPath();g.arc(ax,ay,18,-Math.PI/2,Math.PI/2);g.stroke();line(ax,ay-18,ax,ay+18,'#eee1bc',1)}
+if(p==='whip'&&t>.15&&t<.65){g.strokeStyle='#bd854c';g.lineWidth=3;g.beginPath();g.moveTo(ax,ay);g.quadraticCurveTo(65,-100,105,-45);g.stroke()}
+if(p==='kick'&&t>.2&&t<.6)line(5,-26,35,-43,leg,10);
+g.restore()}
+
+// Cached textured dungeon scenery; moving wildlife is drawn separately.
+const scenery=document.createElement('canvas');scenery.width=1000;scenery.height=420;
+const d=scenery.getContext('2d');let seed=731;
+function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+function stone(x,y,w,h,base){const v=base+Math.floor(rnd()*25);const gr=d.createLinearGradient(x,y,x,y+h);gr.addColorStop(0,'rgb('+(v+18)+','+(v+12)+','+(v+5)+')');gr.addColorStop(1,'rgb('+v+','+(v-5)+','+(v-10)+')');d.fillStyle=gr;d.fillRect(x+1,y+1,w-2,h-2);d.fillStyle='#ffffff18';d.fillRect(x+2,y+2,w-4,2);for(let i=0;i<w*h/65;i++){d.fillStyle=rnd()<.5?'#00000030':'#ffffff19';d.fillRect(x+2+rnd()*(w-4),y+3+rnd()*(h-5),1+rnd()*3,1+rnd()*2)}}
+function buildDungeon(){let gr=d.createLinearGradient(0,0,0,420);gr.addColorStop(0,'#101719');gr.addColorStop(.7,'#283b40');gr.addColorStop(1,'#080d12');d.fillStyle=gr;d.fillRect(0,0,1000,420);
+for(let y=0;y<350;y+=31)for(let x=-50;x<1000;x+=64)stone(x+(y%62?32:0),y,64,31,25);
+for(const x of [130,380,630,880]){d.save();d.translate(x,0);d.beginPath();d.moveTo(-78,350);d.lineTo(-78,155);d.arc(0,155,78,Math.PI,0);d.lineTo(78,350);d.closePath();let a=d.createLinearGradient(0,70,0,350);a.addColorStop(0,'#080d12');a.addColorStop(1,'#263d49');d.fillStyle=a;d.fill();d.strokeStyle='#625b4d';d.lineWidth=19;d.stroke();d.strokeStyle='#292a26';d.lineWidth=3;for(let i=0;i<=12;i++){let q=Math.PI+i*Math.PI/12;d.beginPath();d.moveTo(Math.cos(q)*68,155+Math.sin(q)*68);d.lineTo(Math.cos(q)*89,155+Math.sin(q)*89);d.stroke()}d.restore()}
+for(const [a,b] of [[0,pitLeft],[pitRight,1000]]){for(let y=350;y<420;y+=24)for(let x=a;x<b;x+=48)stone(x,y,Math.min(48,b-x),24,65);d.fillStyle='#aa9467';d.fillRect(a,350,b-a,3);for(let i=0;i<100;i++){let x=a+rnd()*(b-a),y=350+rnd()*12;d.fillStyle=rnd()<.5?'#56602c':'#343e20';d.fillRect(x,y,2+rnd()*7,2+rnd()*5)}}
+for(let i=0;i<35;i++){let x=rnd()*1000,y=0,len=15+rnd()*90;d.strokeStyle='#394323';d.lineWidth=1+rnd()*2;d.beginPath();d.moveTo(x,y);d.quadraticCurveTo(x+12,len/2,x-5,len);d.stroke();for(let j=0;j<len;j+=8){d.fillStyle='#596235';d.fillRect(x-4+Math.sin(j)*5,j,5,3)}}
+for(const x of [20,980]){d.strokeStyle='#a7a99b55';d.lineWidth=.7;for(let i=0;i<7;i++){let a=i*Math.PI/12;d.beginPath();d.moveTo(x,0);d.lineTo(x+(x<500?1:-1)*Math.cos(a)*95,Math.sin(a)*95);d.stroke()}for(let r=15;r<95;r+=15){d.beginPath();d.arc(x,0,r,x<500?0:Math.PI/2,x<500?Math.PI/2:Math.PI);d.stroke()}}
+}buildDungeon();
+function oval(x,y,rx,ry,c){g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill()}
+const batFrames=Array.from({length:8},(_,i)=>{const img=new Image();img.src='/assets/creatures/bat/'+String(i+1).padStart(2,'0')+'.png';return img});
+function drawBat(t,i,x,y){const img=batFrames[Math.floor(t*12+i*2)%8];if(!img.complete||!img.naturalWidth)return false;g.save();g.translate(x,y);g.scale(Math.cos(t*.23+i*1.7)>=0?1:-1,1);g.imageSmoothingEnabled=true;g.drawImage(img,-42,-26.25,84,52.5);g.restore();return true;}
+const ratFrames=Array.from({length:8},(_,i)=>{
+ const img=new Image();
+ img.src='/assets/creatures/rat/'+String(i+1).padStart(2,'0')+'.png';
+ return img;
+});
+function drawRat(t,i,x){
+ const img=ratFrames[Math.floor(t*12+i*4)%8];
+ if(!img.complete||!img.naturalWidth)return false;
+ g.save();
+ g.translate(x,floor);
+ g.scale(Math.cos(t*.65+i*2)>=0?1:-1,1);
+ g.imageSmoothingEnabled=true;
+ g.drawImage(img,-36,-28.5,72,30);
+ g.restore();
+ return true;
+}
+const spiderFrames=Array.from({length:8},(_,i)=>{
+ const img=new Image();
+ img.src='/assets/creatures/spider/'+String(i+1).padStart(2,'0')+'.png';
+ return img;
+});
+function drawSpider(t,i,x,y){
+ const img=spiderFrames[Math.floor(t*10+i*4)%8];
+ if(!img.complete||!img.naturalWidth)return false;
+ g.save();
+ g.translate(x,y);
+ g.imageSmoothingEnabled=true;
+ g.drawImage(img,-24,-10,48,32);
+ g.restore();
+ return true;
+}
+const beetleFrames=Array.from({length:6},(_,i)=>{
+ const img=new Image();
+ img.src='/assets/creatures/beetle/'+String(i+1).padStart(2,'0')+'.png';
+ return img;
+});
+function drawBeetle(t,i,x){
+ const img=beetleFrames[Math.floor(t*10+i)%6];
+ if(!img.complete||!img.naturalWidth)return false;
+ g.save();
+ g.translate(x,floor);
+ g.scale(Math.cos(t*.9+i)>=0?1:-1,1);
+ g.imageSmoothingEnabled=true;
+ g.drawImage(img,-12,-11.5,24,12);
+ g.restore();
+ return true;
+}
+const snakeFrames=Array.from({length:8},(_,i)=>{
+ const img=new Image();
+ img.src='/assets/creatures/snake/'+String(i+1).padStart(2,'0')+'.png';
+ return img;
+});
+function drawSnakes(t){
+ for(let i=0;i<2;i++){
+  const phase=t*.38+i*2.4;
+  const a=i?pitRight+52:52,b=i?948:pitLeft-52;
+  const x=(a+b)/2+(b-a)/2*Math.sin(phase);
+  const img=snakeFrames[Math.floor(t*8+i*4)%8];
+  g.save();
+  g.translate(x,floor);
+  g.scale(Math.cos(phase)>=0?1:-1,1);
+  g.imageSmoothingEnabled=true;
+  if(img.complete&&img.naturalWidth){
+   g.drawImage(img,-48,-31,96,32);
+  }else{
+   g.strokeStyle='#806044';g.lineWidth=5;g.lineCap='round';
+   g.beginPath();
+   for(let j=0;j<=80;j++){
+    const y=-6+3*Math.sin(j*.15-t*8);
+    if(j===0)g.moveTo(j-40,y);else g.lineTo(j-40,y);
+   }
+   g.stroke();oval(40,-7,5,3,'#92734e');
+  }
+  g.restore();
+ }
+}
+function wildlife(t){drawSnakes(t);for(let i=0;i<4;i++){let x=500+440*Math.sin(t*.23+i*1.7),y=75+i*24+Math.sin(t*1.8+i)*17;if(drawBat(t,i,x,y))continue;g.save();g.translate(x,y);let w=8+Math.sin(t*12+i)*9;g.fillStyle='#171419';for(const dir of [-1,1]){g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(dir*10,-w,dir*24,-w*.7);g.lineTo(dir*17,5);g.quadraticCurveTo(dir*10,-2,dir*6,6);g.closePath();g.fill()}oval(0,0,4,7,'#392c28');g.restore()}
+for(let i=0;i<2;i++){let a=i?pitRight+36:36,b=i?964:pitLeft-36,x=(a+b)/2+(b-a)/2*Math.sin(t*.65+i*2);if(drawRat(t,i,x))continue;g.save();g.translate(x,344);g.scale(Math.cos(t*.65+i*2)>0?1:-1,1);g.strokeStyle='#987467';g.lineWidth=1.6;g.beginPath();g.moveTo(-10,0);g.quadraticCurveTo(-25,-7+Math.sin(t*9)*3,-31,1);g.stroke();oval(-3,-5,12,7,'#51433b');oval(8,-5,7,5,'#756054');oval(6,-10,3,3,'#997b6d');oval(12,-6,1,1,'#e9a75b');for(let j=0;j<4;j++)line(-8+j*5,-2,-8+j*5+Math.sin(t*16+j)*3,4,'#80695c',1.5);g.restore()}
+for(let i=0;i<2;i++){let x=i?940:55,y=45+35*(1+Math.sin(t*.8+i));line(x,0,x,y,'#a9a69a66',.7);if(drawSpider(t,i,x,y))continue;oval(x,y,5,7,'#30221c');oval(x,y+6,3,3,'#61422d');for(let j=0;j<4;j++)for(const dir of [-1,1]){let yy=y-4+j*3;line(x,yy,x+dir*9,yy-5+Math.sin(t*9+j)*2,'#79563a',1.2);line(x+dir*9,yy-5+Math.sin(t*9+j)*2,x+dir*14,yy+4,'#79563a',1.2)}}
+for(let i=0;i<5;i++){let x=35+i*65+Math.sin(t*.9+i)*18,y=348;if(drawBeetle(t,i,x))continue;oval(x,y-2,3,2,'#29231a');for(let j=0;j<3;j++)line(x-2+j*2,y-2,x-4+j*4,y+Math.sin(t*15+j),'#796344',.8)}
+}
+const environmentImages=['background-clean','platform-left','platform-right'].map(name=>{const img=new Image();img.src='/assets/environment/'+name+'.png';return img});
+function drawEnvironment(){
+ if(!environmentImages.every(img=>img.complete&&img.naturalWidth))return false;
+ g.drawImage(environmentImages[0],0,0,1000,420);
+ g.drawImage(environmentImages[1],0,floor,pitLeft,420-floor);
+ g.drawImage(environmentImages[2],pitRight,floor,1000-pitRight,420-floor);
+ return true;
+}
+const flameFrames=Array.from({length:8},(_,i)=>{
+ const img=new Image();
+ img.src='/assets/environment/flame/'+String(i+1).padStart(2,'0')+'.png';
+ return img;
+});
+function drawWallFlames(t){
+ const torches=[[145,191],[873,148]];
+ for(let i=0;i<torches.length;i++){
+  const [x,y]=torches[i];
+  const phase=t*(i===0?9:11.3)+i*3.7+.18*Math.sin(t*(i===0?2.1:3.4));
+  const flicker=.5+.3*Math.sin(t*9+i*2)+.2*Math.sin(t*17+i);
+  const radius=65+12*flicker;
+  g.save();
+  g.globalCompositeOperation='screen';
+  const glow=g.createRadialGradient(x,y-17,2,x,y-17,radius);
+  glow.addColorStop(0,'rgba(255,145,35,'+(.12+.12*flicker)+')');
+  glow.addColorStop(1,'rgba(255,120,20,0)');
+  g.fillStyle=glow;
+  g.fillRect(x-radius,y-17-radius,radius*2,radius*2);
+  const index=Math.floor(phase);
+  const img=flameFrames[index%8],next=flameFrames[(index+1)%8];
+  const f=phase-index;
+  const mix=f*f*(3-2*f);
+  if(img.complete&&img.naturalWidth){
+   if(next.complete&&next.naturalWidth){
+    g.globalAlpha=1-mix;g.drawImage(img,x-15,y-59,30,59);
+    g.globalAlpha=mix;g.drawImage(next,x-15,y-59,30,59);
+    g.globalAlpha=1;
+   }else g.drawImage(img,x-15,y-59,30,59);
+  }else{
+   g.fillStyle='rgba(255,190,65,.45)';
+   g.beginPath();g.ellipse(x,y-14,5,10+3*flicker,0,0,Math.PI*2);g.fill();
+  }
+  for(let j=0;j<3;j++){
+   const p=(t*.8+j/3+i*.2)%1;
+   g.fillStyle='rgba(255,190,70,'+(.65*(1-p))+')';
+   g.fillRect(x+Math.sin(p*8+j)*8,y-25-p*35,1.5,1.5);
+  }
+  g.restore();
+ }
+}
+function dungeon(){if(drawEnvironment()){drawWallFlames(clock);wildlife(clock);return;}g.drawImage(scenery,0,0);for(const x of [75,340,660,925]){let y=150;const glow=g.createRadialGradient(x,y,3,x,y,100);glow.addColorStop(0,'rgba(255,161,48,'+(.35+.05*Math.sin(clock*11+x))+')');glow.addColorStop(1,'rgba(255,140,25,0)');g.fillStyle=glow;g.fillRect(x-100,y-100,200,200);rect(x-3,y,6,24,'#4b3020');oval(x,y,8,4,'#25201b');oval(x,y-9,5+Math.sin(clock*14+x)*1.5,13,'#f99324');oval(x,y-7,3,8,'#ffe3a0')}wildlife(clock)}
+
+function drawProjectile(s){
+ const direction=Math.sign(s.v)||1;
+ const tailLength=Math.max(s.arrow?18:12,s.visualStepLength+(s.arrow?8:5));
+ g.save();g.translate(s.x,s.y);g.scale(direction,1);
+ if(s.arrow){
+  // Keep the gameplay point at the arrow tip; draw its shaft and fletching behind it.
+  line(-tailLength,0,-4,0,'#8b6335',2.5);
+  line(-tailLength+2,-3,-tailLength+8,0,'#eee0b7',1.5);
+  line(-tailLength+2,3,-tailLength+8,0,'#eee0b7',1.5);
+  g.fillStyle='#d9d2bd';g.beginPath();g.moveTo(0,0);g.lineTo(-5,-2.3);g.lineTo(-5,2.3);g.closePath();g.fill();
+ }else{
+  const streak=g.createLinearGradient(-tailLength,0,0,0);
+  streak.addColorStop(0,'rgba(255,184,62,0)');streak.addColorStop(.72,'rgba(255,184,62,.48)');streak.addColorStop(1,'rgba(255,238,166,.9)');
+  g.strokeStyle=streak;g.lineWidth=3;g.lineCap='round';g.beginPath();g.moveTo(-tailLength,0);g.lineTo(-2,0);g.stroke();
+  g.fillStyle='#ffe9a0';g.beginPath();g.ellipse(-1,0,3,1.8,0,0,Math.PI*2);g.fill();
+ }
+ g.restore();
+}
+let sandboxWaterAudio=null,sandboxWaterAudioStarted=false;
+function startSandboxWaterAudio(){if(sandboxWaterAudioStarted)return;sandboxWaterAudioStarted=true;sandboxWaterAudio=new Audio('/assets/environment/parallax-preview/waterfall.ogg');sandboxWaterAudio.loop=true;sandboxWaterAudio.volume=.08;sandboxWaterAudio.preload='auto';sandboxWaterAudio.play().catch(()=>{sandboxWaterAudioStarted=false})}
+for(const event of ['pointerdown','keydown'])addEventListener(event,startSandboxWaterAudio,{once:true,passive:true});
+function drawSandboxLayer(image,rate){if(!image?.complete||!image.naturalWidth)return;const x=-sandboxCameraX*rate;g.drawImage(image,x,0);g.drawImage(image,x+sandboxWorldWidth,0)}
+function drawSandboxBackdrop(){drawSandboxLayer(sandboxAssets.back,.18);const frame=sandboxAssets.waterfall[Math.floor(clock*8)%sandboxAssets.waterfall.length],x=1078-sandboxCameraX*.18;if(frame?.complete&&frame.naturalWidth){g.save();g.globalAlpha=.78;g.drawImage(frame,x-59,149,118,170);g.restore()}drawSandboxLayer(sandboxAssets.middle,.55)}
+function drawSandboxPlatforms(){for(let i=0;i<activeSandboxLevel.groundSegments.length;i++){const [left,right]=activeSandboxLevel.groundSegments[i],image=i%2?sandboxAssets.platformRight:sandboxAssets.platformLeft;if(image?.complete&&image.naturalWidth)g.drawImage(image,0,0,840,140,left,floor,right-left,70);g.fillStyle='rgba(243,211,160,.58)';g.fillRect(left,floor,right-left,1)}for(const platform of activeSandboxLevel.platforms){const image=platform.left%2?sandboxAssets.platformLeft:sandboxAssets.platformRight;if(image?.complete&&image.naturalWidth)g.drawImage(image,210,0,420,70,platform.left,platform.top,platform.right-platform.left,28);g.fillStyle='rgba(243,211,160,.64)';g.fillRect(platform.left,platform.top,platform.right-platform.left,1)}}
+function drawSandboxItems(){for(const item of sandboxItems){if(item.collected)continue;const image=item.kind==='key'?sandboxAssets.key:sandboxAssets.coins[Math.floor(clock*8)%sandboxAssets.coins.length];if(image?.complete&&image.naturalWidth)g.drawImage(image,item.x-16,item.y-16+Math.sin(clock*2+item.x)*1.5,32,32)}}
+function drawSandboxFront(){const image=sandboxAssets.fronts[activeSandboxLevel.foreground];if(!image?.complete||!image.naturalWidth)return;const scale=.78,width=image.width*scale,height=image.height*scale,shift=((sandboxCameraX*.90)%width+width)%width;for(let x=-shift-width;x<1000+width;x+=width)g.drawImage(image,x,0,width,height)}
+function updateSandboxHud(){const total=sandboxItems.filter(item=>item.kind==='coin').length;$('sandbox-hud').textContent=activeSandboxLevel.title+' · монеты '+sandboxCoinCount+'/'+total+' · ключ '+(sandboxKeyCollected?'получен':'не найден')}
+function collectSandboxItems(){if(hero.dead||hero.inPit)return;for(const item of sandboxItems){if(item.collected)continue;if(Math.abs(hero.x-item.x)<=30&&Math.abs((hero.y-50)-item.y)<=30){item.collected=true;if(item.kind==='coin'){sandboxCoinCount++;window.GameAudio?.play('enemy:armor',{channel:'enemy',gain:.45,rate:1.55,duration:.22})}else{sandboxKeyCollected=true;window.GameAudio?.play('enemy:bones',{channel:'enemy',gain:.58,rate:.88,duration:.28})}updateSandboxHud()}}}
+function drawSandboxScene(){g.clearRect(0,0,1000,420);drawSandboxBackdrop();g.save();g.translate(-sandboxCameraX,0);drawSandboxPlatforms();drawSandboxItems();for(const e of enemies)draw(e,false);if(enabled)draw(hero,true);for(const s of shots)drawProjectile(s);for(const f of fx){if(f.arrow){const fade=Math.max(0,1-f.t/.12);g.globalAlpha=fade;line(f.x-4,f.y-3,f.x+2,f.y,'#e7d5a8',1.5);line(f.x-4,f.y+3,f.x+2,f.y,'#e7d5a8',1.5);g.globalAlpha=1;continue}g.strokeStyle='#ffd66a';g.lineWidth=3;for(let i=0;i<8;i++){let a=i*Math.PI/4,r=5+f.t*65;line(f.x+Math.cos(a)*r,f.y+Math.sin(a)*r,f.x+Math.cos(a)*(r+9),f.y+Math.sin(a)*(r+9),'#ffbf49',2)}}g.restore();drawSandboxFront()}
+function paint(){if(activeSandboxLevel){drawSandboxScene();return}dungeon();for(const e of enemies)draw(e,false);if(enabled)draw(hero,true);for(const s of shots)drawProjectile(s);for(const f of fx){if(f.arrow){const fade=Math.max(0,1-f.t/.12);g.globalAlpha=fade;line(f.x-4,f.y-3,f.x+2,f.y,'#e7d5a8',1.5);line(f.x-4,f.y+3,f.x+2,f.y,'#e7d5a8',1.5);g.globalAlpha=1;continue}g.strokeStyle='#ffd66a';g.lineWidth=3;for(let i=0;i<8;i++){let a=i*Math.PI/4,r=5+f.t*65;line(f.x+Math.cos(a)*r,f.y+Math.sin(a)*r,f.x+Math.cos(a)*(r+9),f.y+Math.sin(a)*(r+9),'#ffbf49',2)}}}
+function drawDeathNotice(){
+ if(!hero.dead)return;
+ const name=hero.pose==='arrowDeath'?'bulletDeath':hero.pose;
+ const animation=spriteManifest.animations[name];
+ const duration=hero.inPit?0:animation?animation.frames.length/animation.fps:.8;
+ if(hero.t<duration)return;
+ g.save();
+ // Center the compact notice and dim the game only after the death animation.
+ const w=560/3,h=210/3,x=(1000-w)/2,y=(420-h)/2;
+ g.fillStyle='rgba(15,10,8,0.55)';g.fillRect(0,0,1000,420);
+ g.fillStyle='rgba(30,20,16,0.98)';g.fillRect(x,y,w,h);
+ g.strokeStyle='#b17a36';g.lineWidth=1;g.strokeRect(x,y,w,h);
+ g.textAlign='center';g.textBaseline='middle';
+ g.fillStyle='#fff0c5';g.font='bold 20px Arial, sans-serif';
+ g.fillText('ГЕРОЙ ПОГИБ',500,y+15,w-12);
+ g.fillStyle='#ffffff';g.font='14px Arial, sans-serif';
+ g.fillText(hero.inPit?'Падение в пропасть':hero.pose==='contactDeath'?'Столкновение':'Попадание снаряда',500,y+36,w-12);
+ g.font='bold 14px Arial, sans-serif';
+ g.fillText('Герой / возродить',500,y+56,w-12);
+ g.restore();
+}
+function loop(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;update(dt);window.HeroSound?.update(hero,enabled,hero.groundY??floor);window.EnemySound?.update(enemies,hero);paint();drawDeathNotice();requestAnimationFrame(loop)}
+const controls=[['← Влево','ArrowLeft'],['→ Вправо','ArrowRight'],['↑ Прыжок','ArrowUp'],['↓ Присесть','ArrowDown'],['Z Выстрел','KeyZ'],['X Кулак','KeyX'],['C Хлыст','KeyC'],['B Нога','KeyB']];const acts={ArrowUp:'jump',Space:'jump',KeyZ:'shoot',KeyX:'punch',KeyC:'whip',KeyB:'kick'};
+function down(k){if(hero.dead)return;interruptIdleAction();keys.add(k);if(acts[k])action(acts[k])}function up(k){keys.delete(k)}
+for(const [label,k] of controls){let b=document.createElement('button');b.textContent=label;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(k)};b.onpointerup=b.onpointercancel=()=>up(k);b.onclick=e=>{if(e.detail===0&&acts[k])action(acts[k])};$('controls').append(b)}
+function button(label,fn,kind){let b=document.createElement('button');b.textContent=label;b.onclick=fn;if(kind)b.dataset.enemy=kind;$('actors').append(b)}
+let sandboxLevelKey='easy';
+function selectSandboxLevel(key){const level=sandboxLevels[key];if(!level)return;activeSandboxLevel=level;sandboxLevelKey=key;reset();hero.x=100;hero.y=floor;hero.groundY=floor;hero.onGround=true;sandboxCameraX=0;sandboxCoinCount=0;sandboxKeyCollected=false;sandboxItems=level.items.map(item=>({...item,y:item.surface-50,collected:false}));enemies=level.enemies.map(item=>({kind:item.kind,x:item.x,y:floor,dir:item.dir??-1,t:0,pose:'walk',dead:false,lifeState:'alive',cycle:0,patrolLeft:item.left,patrolRight:item.right}));refresh();for(const b of document.querySelectorAll('#level-switcher button'))b.classList.toggle('selected',b.dataset.level===key);$('status').textContent='Уровень «'+level.title+'». Нижние разрывы: '+level.gaps.map(([a,b])=>a+'–'+b).join(', ')+'. Прыжок и бой используют действующую механику игры.';updateSandboxHud()}
+function initializeSandbox(){const nav=$('level-switcher');nav.innerHTML='';for(const [key,level] of Object.entries(sandboxLevels)){const b=document.createElement('button');b.textContent=level.title;b.dataset.level=key;b.onclick=()=>selectSandboxLevel(key);nav.append(b)}$('actors').innerHTML='';button('Герой / возродить',()=>selectSandboxLevel(sandboxLevelKey));button('Сбросить уровень',()=>selectSandboxLevel(sandboxLevelKey));selectSandboxLevel('easy')}
+button('Герой / возродить',()=>{window.GameAudio?.stopAll();window.EnemySound?.reset();window.HeroSound?.reset();keys.clear();hero={x:100,y:floor,vy:0,dir:1,pose:'idle',t:0,dead:false};enabled=true;$('status').textContent='Герой готов'});for(const k of types)button(k,()=>spawn(k),k);button('Сброс',()=>{window.GameAudio?.stopAll();reset();});
+button('Проверить звук',async()=>{const ok=await window.GameAudio?.testTone();$('status').textContent=ok?'Проверка звука: сигнал воспроизведён':'Звук недоступен — проверьте настройки браузера';});
+const audioPanel=document.createElement('div');
+audioPanel.style.cssText='display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px';
+const volumeLabel=document.createElement('label');
+volumeLabel.htmlFor='game-volume';volumeLabel.textContent='Общая громкость: 25%';
+const volumeSlider=document.createElement('input');
+volumeSlider.id='game-volume';volumeSlider.type='range';volumeSlider.min='0';volumeSlider.max='100';volumeSlider.value='25';
+volumeSlider.oninput=()=>{window.GameAudio?.setVolume(Number(volumeSlider.value)/100);volumeLabel.textContent='Общая громкость: '+volumeSlider.value+'%';};
+const enemyVolumeLabel=document.createElement('label');
+enemyVolumeLabel.htmlFor='enemy-volume';enemyVolumeLabel.textContent='Громкость врагов: 100%';
+const enemyVolumeSlider=document.createElement('input');
+enemyVolumeSlider.id='enemy-volume';enemyVolumeSlider.type='range';enemyVolumeSlider.min='0';enemyVolumeSlider.max='100';enemyVolumeSlider.value='100';
+enemyVolumeSlider.oninput=()=>{window.GameAudio?.setEnemyVolume(Number(enemyVolumeSlider.value)/100);enemyVolumeLabel.textContent='Громкость врагов: '+enemyVolumeSlider.value+'%';};
+const muteButton=document.createElement('button');let audioMuted=false;
+muteButton.textContent='Выключить звук';muteButton.setAttribute('aria-pressed','false');
+muteButton.onclick=()=>{audioMuted=!audioMuted;window.GameAudio?.setMuted(audioMuted);muteButton.textContent=audioMuted?'Включить звук':'Выключить звук';muteButton.setAttribute('aria-pressed',String(audioMuted));};
+audioPanel.append(volumeLabel,volumeSlider,enemyVolumeLabel,enemyVolumeSlider,muteButton);$('actors').after(audioPanel);
+for(const event of ['pointerdown','keydown'])addEventListener(event,()=>{window.GameAudio?.unlock();},{passive:true});
+addEventListener('keydown',e=>{if(e.target===volumeSlider||e.target===enemyVolumeSlider)return;const code=e.code;if(controls.some(c=>c[1]===code)||code==='Space'){e.preventDefault();if(!e.repeat)down(code)}});
+addEventListener('keyup',e=>{up(e.code)});addEventListener('blur',()=>keys.clear());initializeSandbox();requestAnimationFrame(loop);
+</script></html>
