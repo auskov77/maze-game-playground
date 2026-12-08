@@ -6,7 +6,7 @@ window.GameAudio = (() => {
     function applyVolume() {
         if (master) master.gain.setTargetAtTime(muted ? 0 : volume, context.currentTime, 0.015);
     }
-    let guardIntimidationReady, guardVictoryReady, guardPunchFallReady, guardKickFallReady, guardWhipFallReady, guardShotArmorReady, guardShotPainReady, guardShotFloorReady, cultistVictoryReady, cultistPunchLandingReady, cultistKickLandingReady, cultistWhipLandingReady, cultistShotPainReady, cultistShotLandingReady;
+    let guardIntimidationReady, guardVictoryReady, guardPunchFallReady, guardKickFallReady, guardWhipFallReady, guardShotArmorReady, guardShotPainReady, guardShotFloorReady, cultistVictoryReady, cultistPunchLandingReady, cultistKickLandingReady, cultistWhipLandingReady, cultistShotPainReady, cultistShotLandingReady, archerVictoryReady;
     async function unlock() {
         try {
             if (!context) {
@@ -58,6 +58,8 @@ window.GameAudio = (() => {
                 .then(loaded=>{if(!loaded)cultistShotPainReady=undefined;});
             cultistShotLandingReady ??= load('enemy:cultistShotLanding','assets/audio/enemies/cultist-shot-landing.wav')
                 .then(loaded=>{if(!loaded)cultistShotLandingReady=undefined;});
+            archerVictoryReady ??= load('enemy:archerVictory','assets/audio/enemies/archer-victory-voice.wav')
+                .then(loaded=>{if(!loaded)archerVictoryReady=undefined;});
             return context.state === 'running';
         } catch (_) { return false; }
     }

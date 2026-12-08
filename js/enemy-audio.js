@@ -136,6 +136,11 @@ window.EnemySound=(()=>{
         }
     }
     function victory(e,hero){
+        if(e.dead)return;
+        // Reuse the documented CC0 creature growl and the two credited victory recordings.
+        if(e.kind==='Крокодил')cue(e,hero,'growl',.85,.8,.7);
+        if(e.kind==='Наёмник')cue(e,hero,'guardVictory',.85);
+        if(e.kind==='Лучник'&&e.victoryFromProjectile)cue(e,hero,'archerVictory',.85);
         if(e.kind==='Страж'&&!e.dead)cue(e,hero,'guardVictory',1);
         if(e.kind==='Культист'&&!e.dead)cue(e,hero,'cultistVictoryLaugh',.8,1,.72);
     }
