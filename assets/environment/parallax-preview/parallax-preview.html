@@ -29,44 +29,80 @@ const input=new Set();
 function image(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Не загрузился '+src));img.src=src})}
 const assets={};
 const assetsReady=Promise.all([
- ['back','/assets/environment/parallax-preview/back-panorama.png'],
+ ['back','/assets/environment/parallax-preview/back-panorama-clean.png'],
  ['middle','/assets/environment/parallax-preview/mid-arches.png'],
  ['front','/assets/environment/parallax-preview/front-canopy.png'],
  ['platformLeft','/assets/environment/platform-left.png'],
  ['platformRight','/assets/environment/platform-right.png'],
+ ...Array.from({length:8},(_,i)=>['waterfall'+i,'/assets/environment/parallax-preview/waterfall/'+String(i+1).padStart(2,'0')+'.png']),
  ...Array.from({length:8},(_,i)=>['hero'+i,'/assets/hero/walk/'+String(i+1).padStart(2,'0')+'.png']),
  ...Array.from({length:4},(_,i)=>['croc'+i,'/assets/enemies/crocodile/walk/0'+(i+1)+'.png'])
 ].map(async([key,src])=>assets[key]=await image(src)));
-const hero={x:100,y:FLOOR,vy:0,dir:1,onGround:true,inPit:false,pose:'idle',t:0};
+const hero={x:100,y:FLOOR,groundY:FLOOR,vy:0,dir:1,onGround:true,inPit:false,pose:'idle',t:0};
 const crocodile={x:1770,y:FLOOR};
 let cameraX=0,clock=0,last=0,ready=false,pitFall=false,audioUnlocked=false;
 const segments=[{left:0,right:PIT.left,image:'platformLeft'},{left:PIT.right,right:WORLD_W,image:'platformRight'}];
+// Short one-way ledges use the same stone texture as the main walkway.
+const upperPlatforms=[
+ {left:210,right:360,top:220,image:'platformLeft'},
+ {left:390,right:540,top:180,image:'platformRight'},
+ {left:570,right:720,top:220,image:'platformLeft'}
+];
+const waterfall={x:1078,top:149,bottom:319,width:118};
 function onPlatform(x){return x>=0&&x<=WORLD_W&&(x<=PIT.left||x>=PIT.right)}
-function unlockAudio(){if(audioUnlocked)return;audioUnlocked=true;window.GameAudio?.unlock().then(ok=>{if(ok)status.textContent='Звук включён. Стрелки — движение; Space — прыжок; R — сброс.'})}
-canvas.addEventListener('pointerdown',unlockAudio,{once:true});
-function reset(){window.HeroSound?.reset();hero.x=100;hero.y=FLOOR;hero.vy=0;hero.dir=1;hero.onGround=true;hero.inPit=false;hero.pose='idle';hero.t=0;pitFall=false;input.clear();cameraX=0;clock=0;status.textContent='Графика загружена. Герой стоит в покое; ← / → — движение, Space — прыжок, R — сброс.'}
+let waterfallAudio=null,waterfallAudioStarted=false;
+function startWaterfallAudio(){
+ if(waterfallAudioStarted)return;
+ waterfallAudioStarted=true;
+ waterfallAudio=new Audio('/assets/environment/parallax-preview/waterfall.ogg');
+ waterfallAudio.loop=true;waterfallAudio.volume=.08;waterfallAudio.preload='auto';
+ waterfallAudio.play().catch(()=>{waterfallAudioStarted=false});
+}
+function unlockAudio(){if(!audioUnlocked){audioUnlocked=true;window.GameAudio?.unlock().then(ok=>{if(ok)status.textContent='Звук включён. Стрелки — движение; Space — прыжок; R — сброс.'})}startWaterfallAudio()}
+canvas.addEventListener('pointerdown',unlockAudio);
+function reset(){window.HeroSound?.reset();hero.x=100;hero.y=FLOOR;hero.groundY=FLOOR;hero.vy=0;hero.dir=1;hero.onGround=true;hero.inPit=false;hero.pose='idle';hero.t=0;pitFall=false;input.clear();cameraX=0;clock=0;status.textContent='Графика загружена. Герой стоит в покое; ← / → — движение, Space — прыжок, R — сброс.'}
 addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','ArrowUp','Space','KeyR'].includes(event.code))event.preventDefault();unlockAudio();if(event.code==='KeyR'){reset();return}input.add(event.code);if(event.code==='Space'&&hero.onGround&&!hero.inPit){hero.vy=-JUMP_SPEED;hero.onGround=false;hero.pose='jump';hero.t=0}});
 addEventListener('keyup',event=>input.delete(event.code));
 function update(dt){
  clock+=dt;
  const previousPose=hero.pose;
+ const previousY=hero.y;
  hero.t+=dt;
  const moving=(input.has('ArrowRight')?1:0)-(input.has('ArrowLeft')?1:0);
  if(moving){hero.dir=moving;hero.x=Math.max(18,Math.min(WORLD_W-18,hero.x+moving*RUN_SPEED*dt))}
  hero.vy+=GRAVITY*dt;hero.y+=hero.vy*dt;
- if(hero.vy>=0&&hero.y>=FLOOR&&onPlatform(hero.x)&&!hero.inPit){hero.y=FLOOR;hero.vy=0;hero.onGround=true}else hero.onGround=false;
+ let landed=false;
+ if(hero.vy>=0&&!hero.inPit){
+  const ledge=upperPlatforms.find(platform=>previousY<=platform.top&&hero.y>=platform.top&&hero.x>=platform.left&&hero.x<=platform.right);
+  if(ledge){hero.y=ledge.top;hero.groundY=ledge.top;hero.vy=0;hero.onGround=true;landed=true}
+ }
+ if(!landed&&hero.vy>=0&&hero.y>=FLOOR&&onPlatform(hero.x)&&!hero.inPit){hero.y=FLOOR;hero.groundY=FLOOR;hero.vy=0;hero.onGround=true}else if(!landed)hero.onGround=false;
  if(hero.y>FLOOR+5&&!onPlatform(hero.x))hero.inPit=true;
  if(hero.inPit)hero.pose='fall';
  else if(!hero.onGround)hero.pose='jump';
  else if(moving)hero.pose='walk';
  else hero.pose='idle';
  if(hero.pose!==previousPose)hero.t=0;
- window.HeroSound?.update(hero,true,FLOOR);
+ window.HeroSound?.update(hero,true,hero.groundY);
  if(hero.inPit&&hero.y>VIEW_H+30&&!pitFall){pitFall=true;input.clear();hero.vy=0;status.textContent='Падение в разрыв. Нажмите R и прыгните через разрыв (Space).'}
  cameraX=Math.max(0,Math.min(WORLD_W-VIEW_W,hero.x-VIEW_W*.5));
- cameraReadout.textContent='Мир x='+Math.round(hero.x)+' · y='+Math.round(hero.y)+' ('+(hero.onGround?'пол':'воздух')+') · камера x='+Math.round(cameraX)+' · планы: '+Math.round(cameraX*.18)+' / '+Math.round(cameraX*.55)+' / '+Math.round(cameraX*.90)+' px';
+ cameraReadout.textContent='Мир x='+Math.round(hero.x)+' · y='+Math.round(hero.y)+' ('+(hero.onGround?'пол y='+hero.groundY:'воздух')+') · камера x='+Math.round(cameraX)+' · планы: '+Math.round(cameraX*.18)+' / '+Math.round(cameraX*.55)+' / '+Math.round(cameraX*.90)+' px';
 }
 function drawLayer(img,rate){const x=-cameraX*rate;g.drawImage(img,x,0);g.drawImage(img,x+WORLD_W,0)}
+function drawWaterfallAnimation(){
+ const frame=assets['waterfall'+(Math.floor(clock*8)%8)];
+ const height=waterfall.bottom-waterfall.top,centerX=waterfall.x-cameraX*.18;
+ for(const repeatOffset of [0,WORLD_W]){
+  const streamX=centerX+repeatOffset;
+  if(streamX<-waterfall.width||streamX>VIEW_W+waterfall.width)continue;
+  g.save();
+  // Pre-rendered PNG frames hold the stream and its rising impact mist together.
+  // They share one fixed panorama anchor and use the distant layer's camera rate.
+  g.globalAlpha=.78;
+  g.drawImage(frame,streamX-waterfall.width/2,waterfall.top,waterfall.width,height);
+  g.restore();
+ }
+}
 function drawFrontLayer(img,rate){
  const scale=.78,width=img.width*scale,height=img.height*scale;
  // Repeat the canopy at its unchanged scale. The overlap covers both viewport
@@ -78,11 +114,17 @@ function drawPlatforms(){
  // The cave background remains visible through the gap; only the two platform
  // sprites define its edges, using the same world coordinates as collision.
  for(const segment of segments){const x=segment.left-cameraX,width=segment.right-segment.left;g.drawImage(assets[segment.image],0,0,840,140,x,FLOOR,width,70);g.fillStyle='rgba(243,211,160,.5)';g.fillRect(x,FLOOR,width,1)}
+ // Crop a stone ledge from the existing platform art and scale it uniformly.
+ for(const platform of upperPlatforms){
+  const x=platform.left-cameraX,width=platform.right-platform.left,height=28;
+  g.drawImage(assets[platform.image],210,0,420,70,x,platform.top,width,height);
+  g.fillStyle='rgba(243,211,160,.58)';g.fillRect(x,platform.top,width,1);
+ }
 }
 function drawHero(){
  const frameIndex=hero.pose==='jump'?Math.min(4,Math.floor(hero.t*7)):hero.pose==='walk'?Math.floor(hero.t*10)%8:0;
- const frame=assets['hero'+frameIndex],grounded=hero.onGround&&!hero.inPit&&onPlatform(hero.x),footOffset=grounded?(hero.x<=PIT.left?3:2):0,x=hero.x-cameraX;
- if(grounded){g.save();g.fillStyle='rgba(18,12,8,.48)';g.beginPath();g.ellipse(x,FLOOR+footOffset,15,2.5,0,0,Math.PI*2);g.fill();g.restore()}
+ const frame=assets['hero'+frameIndex],grounded=hero.onGround&&!hero.inPit,footOffset=grounded?(hero.x<=PIT.left?3:2):0,x=hero.x-cameraX;
+ if(grounded){g.save();g.fillStyle='rgba(18,12,8,.48)';g.beginPath();g.ellipse(x,hero.groundY+footOffset,15,2.5,0,0,Math.PI*2);g.fill();g.restore()}
  g.save();g.translate(x,hero.y+footOffset);g.scale(hero.dir,1);g.imageSmoothingEnabled=false;g.filter='brightness(127%) contrast(127%) drop-shadow(0px 0px 2px #ffe4b1) drop-shadow(2px 3px 2px rgba(21,16,11,.65))';
  // Match the main game's 0.8 scale and (80,128) anchor without distorting the 256x144 frame.
  g.drawImage(frame,-80*.8,-128*.8,256*.8,144*.8);g.restore();
@@ -91,6 +133,7 @@ function drawCrocodile(){const frame=assets['croc'+(Math.floor(clock*9)%4)],scal
 function paint(){
  g.clearRect(0,0,VIEW_W,VIEW_H);
  drawLayer(assets.back,.18);
+ drawWaterfallAnimation();
  drawLayer(assets.middle,.55);
  drawPlatforms();
  drawHero();drawCrocodile();
